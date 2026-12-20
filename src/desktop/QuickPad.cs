@@ -51,6 +51,7 @@ internal sealed class QuickPad : Panel {
         ResizeRedraw=true;
         BackColor=Color.FromArgb(22,25,28);
         art=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("keypad.bin"));
+        if(art.ReadInt32()<boxes.Length)throw new InvalidDataException("Missing keypad artwork");
         for (int i=0;i<boxes.Length;i++) {
             boxes[i]=new Rectangle(art.ReadInt16(),art.ReadInt16(),art.ReadInt16(),art.ReadInt16());
             lengths[i]=art.ReadInt32();
@@ -71,11 +72,12 @@ internal sealed class QuickPad : Panel {
         Controls.Add(input);
         // Reuse the current bitmap during interactive resizing. Decode the
         // artwork once at the new resolution when the user releases the edge.
-        host.ResizeBegin+=delegate{resizing=true;};
-        host.ResizeEnd+=delegate{
-            resizing=false;
-            if(surface!=null && surface.Size!=ClientSize){ReleaseSurface();Invalidate();}
-        };
+        host.ResizeBegin+=BeginSizing;host.ResizeEnd+=EndSizing;
+    }
+    void BeginSizing(object sender,EventArgs e){resizing=true;}
+    void EndSizing(object sender,EventArgs e){
+        resizing=false;
+        if(surface!=null && surface.Size!=ClientSize){ReleaseSurface();Invalidate();}
     }
     public void FocusEntry(){input.Focus();}
     public void ReleaseSurface(){
@@ -85,7 +87,7 @@ internal sealed class QuickPad : Panel {
         if(disposing){
             ReleaseSurface();
             if(displayFont!=null)displayFont.Dispose();
-            art.Dispose();
+            owner.ResizeBegin-=BeginSizing;owner.ResizeEnd-=EndSizing;art.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -158,7 +158,7 @@ menu=function(){
 }
 function features(){page('Desktop features',grid([['Calculator skins',palette],['Printed image input',scan],['User functions',customFns],['High precision',precision],['Calculation history',hist],['Notebook',notebook]].map(([t,f])=>btn(t,f)))+'<small>Independent offline desktop edition. Image input uses Windows OCR.</small>')}
 function zoomMenu(){let size=n=>{cfg.size=n?Math.max(.7,Math.min(2.2,(cfg.size||1)+n)):1;style();closePage()}
- openPanel('context zoom','Display',(window.chrome?.webview?'<h4>Window size</h4><div class="zoomControls">'+[['−','smaller'],['Reset','reset'],['+','larger'],['Fit','fit']].map(([label,cmd])=>btn(label,()=>window.chrome.webview.postMessage(cmd))).join('')+'</div>':'')+'<h4>Display font size</h4>'+[['⊖　Decrease',()=>size(-.15)],['⊕　Increase',()=>size(.15)],['↶　Reset',()=>size(0)]].map(a=>btn(...a,'item')).join('')+'<small>Want more customization?</small>'+btn('Ｔ　Font',()=>settings(2),'item')+btn('◉　Calculator skin',palette,'item')+btn('♫　Key sound',sound,'item'))
+ openPanel('context zoom','Display',(globalThis.nativeWindowSize?'<h4>Window size</h4><div class="zoomControls">'+[['−','smaller'],['Reset','reset'],['+','larger'],['Fit','fit']].map(([label,cmd])=>btn(label,()=>globalThis.nativeWindowSize(cmd))).join('')+'</div>':'')+'<h4>Display font size</h4>'+[['⊖　Decrease',()=>size(-.15)],['⊕　Increase',()=>size(.15)],['↶　Reset',()=>size(0)]].map(a=>btn(...a,'item')).join('')+'<small>Want more customization?</small>'+btn('Ｔ　Font',()=>settings(2),'item')+btn('◉　Calculator skin',palette,'item')+btn('♫　Key sound',sound,'item'))
 }
 function dots(){openPanel('context','Expression',[
  ['sigma','Calculate expression details',more],['calc','Paste',()=>{closePage();command('paste')}],['camera','Paste image',scan],['history','Copy',()=>copy(E.value)],['calc','Copy LaTeX',()=>copy(parse(norm(E.value)).toTex())],['right','Share calculation',shareResult],['sigma','Create your math function',customFns],['history','Open in Currency Converter',currency],['right','Open in Unit Converter',units]].map(([icon,label,f])=>btn(icons(icon)+label,f,'item')).join(''))}
@@ -657,7 +657,7 @@ function inkGuess(paths){
  return Object.entries(samples).map(([label,s])=>{let pts=sample(s.split(' ').map(x=>[+x[0],+x[1]]));return [label,Math.min(cost(pts),cost(pts.reverse()))]}).sort((a,b)=>a[1]-b[1]).slice(0,5).map(v=>v[0])
 }
 scan=function(){
- let native=window.chrome?.webview,paths=[],drawing=false,stream,stale=false
+ let native=null,paths=[],drawing=false,stream,stale=false
  function shut(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(el('cameraFeed'))el('cameraFeed').hidden=true}
  function ask(msg){if(!native)return toast('Image recognition requires Calc991.exe');native.postMessage(msg)}
  async function camera(){
@@ -829,20 +829,3 @@ function enableListScrolling(container){
  },true)
 }
 enableListScrolling(V)
-
-// Native window zoom does not change WebView zoom or the user's font setting.
-if(window.chrome?.webview){
- const resizeWindow=action=>window.chrome.webview.postMessage(action)
- document.addEventListener('keydown',e=>{
-  if(!e.ctrlKey||e.altKey||e.metaKey)return
-  const action=({'+':'larger','=':'larger','-':'smaller','0':'reset'})[e.key]
-  if(action){e.stopImmediatePropagation();e.preventDefault();resizeWindow(action)}
- },true)
- let wheelAt=0
- window.addEventListener('wheel',e=>{
-  if(!e.ctrlKey)return
-  e.preventDefault();e.stopImmediatePropagation()
-  let now=performance.now()
-  if(now-wheelAt>70){resizeWindow(e.deltaY<0?'larger':'smaller');wheelAt=now}
- },{passive:false,capture:true})
-}

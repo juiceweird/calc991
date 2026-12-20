@@ -2,14 +2,13 @@
 
 [Back to the project](../README.md)
 
-## Native keypad and full editor
+## Native Windows preview
 
-The window title shows **Native** when the lightweight Windows keypad is active. Type an expression such as `2+3*4` and press Enter. Choosing a tool, inserting a structured field or evaluating an expression the keypad cannot handle opens the full editor. The title changes to **Desktop**.
+Extract all three files together and launch `Calc991.exe`. Enter `2+3*4` and press Enter to test the lightweight keypad. Choose a tool or insert a fraction to open the advanced editor in the same window.
 
-- After an automatic switch, close any panels, press **AC** and wait 2.5 seconds without typing or clicking. The app releases WebView2 and returns to the native keypad. **Ans** still holds the last numerical answer.
-- To keep the full editor open, press **F9** from the native keypad or launch `Calc991.exe --full`. To switch back manually, close panels, clear the expression and press **F9**.
-- Custom skins, user functions and some calculation settings require the full editor. The app remembers this preference. Launch with `--native` to start on the default keypad for one session.
-- When upgrading from an older version, open the full editor once with **F9** before calculating to pick up your existing settings and last answer. Until then the native keypad uses its defaults.
+- Close any panels and press **AC**. If you opened the tools automatically, the app can release their resources after 2.5 seconds of inactivity. **Ans** retains the last numeric answer.
+- Press **F9** from the keypad or start with `Calc991.exe --full` to keep the advanced editor loaded. Close panels and clear the line before pressing **F9** again. Some settings, including custom skins and user-defined functions, keep the editor active.
+- Saved data from an older browser profile stays in that profile. The app can read the previous native keypad's pending rows and answer on first launch. Keep the previous version available for older notebooks, history and preferences.
 
 ## Enter a calculation
 
@@ -60,6 +59,6 @@ Open the palette to preview one of 43 skins. Scroll horizontally with the mouse 
 
 ## Saved data and precision
 
-The desktop app stores settings, notebook text, favorites, variables and calculation history locally under `%LOCALAPPDATA%\Calc991Desktop`. The native keypad saves its preferences, answer and pending history in `keypad.bin` in this folder. Opening the full editor merges those rows into the searchable history. The browser and desktop versions use separate storage. Moving the app can affect which WebView data is available. Export important history as CSV before moving it.
+The desktop app stores advanced settings, history, graphs and the notebook in JSON files under `%LOCALAPPDATA%\Calc991Desktop\Native`. The lightweight keypad stores its settings, pending history and numerical answer in `keypad.bin` there. Close the app before backing up this folder. The browser edition has separate storage.
 
 Ordinary calculations use floating-point arithmetic. For more significant digits, open **PRO → High precision**. High-precision and symbolic calculations use radians. Graph intersections and extrema are numerical estimates within the visible range. Near a discontinuity, zoom in and check the function values on both sides.

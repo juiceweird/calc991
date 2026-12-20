@@ -4,7 +4,6 @@ __pycache__/
 *.log
 .vs/
 *.user
-*.WebView2/
 .env*
 Thumbs.db
 .DS_Store

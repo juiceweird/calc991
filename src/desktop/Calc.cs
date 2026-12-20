@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Windows.Forms;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
+
+
 using Windows.Media.Ocr;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
@@ -15,8 +15,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("Calc 991 Desktop")]
 [assembly:AssemblyDescription("Offline scientific calculator")]
 [assembly:AssemblyProduct("Calc 991 Desktop")]
-[assembly:AssemblyVersion("1.3.0.0")]
-[assembly:AssemblyFileVersion("1.3.0.0")]
+[assembly:AssemblyVersion("2.0.0.0")]
+[assembly:AssemblyFileVersion("2.0.0.0")]
 partial class Calc : Form {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [STAThread] static void Main(){
@@ -60,7 +60,7 @@ partial class Calc : Form {
  }
  var result=await ReadOperation(engine.RecognizeAsync(strokes,InkRecognitionTarget.All));
  var pieces=new List<string>();
- foreach(var item in result){var candidates=item.GetTextCandidates();if(candidates.Count>0)pieces.Add(candidates[0]);}
+ for(int i=0;i<result.Count;i++){var candidates=result[i].GetTextCandidates();if(candidates.Count>0)pieces.Add(candidates[0]);}
  return String.Join("",pieces);
  }
 // Size is specified for the client area. Windows owns the title bar and frame.
@@ -254,60 +254,4 @@ partial class Calc : Form {
  BackColor=Color.FromArgb(22,25,28);
  StartPad();
  }
- public async void OpenFull(bool pin=false){
- if(pad.Loading||view!=null)return;
- pad.Loading=true;
- pad.Invalidate();
- view=new WebView2();
- view.Dock=DockStyle.Fill;
- Controls.Add(view);view.SendToBack();
- try{
- var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Calc991Desktop","Browser"));
- if(IsDisposed)return;
- await view.EnsureCoreWebView2Async(env);
- if(IsDisposed)return;
- var core=view.CoreWebView2;
- core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsStatusBarEnabled=false;core.Settings.IsZoomControlEnabled=false;core.Settings.IsPinchZoomEnabled=false;
- string uri=new Uri(Path.Combine(Application.StartupPath,"Calculator.html")).AbsoluteUri;
- core.NavigationStarting+=(s,e)=>{if(e.Uri!=uri)e.Cancel=true;};
- core.NewWindowRequested+=(s,e)=>e.Handled=true;
- core.WebMessageReceived+=async (s,e)=>{
- if(e.Source!=uri||view==null||view.CoreWebView2!=core)return;
- string msg=e.TryGetWebMessageAsString();
- if(msg==null||msg.Length>10000000)return;
- if(msg.StartsWith("state:")){ReceiveState(msg.Substring(6));return;}
- if(msg=="native"){BeginInvoke((MethodInvoker)LeaveWeb);return;}
- if(msg=="larger"||msg=="smaller"||msg=="reset"||msg=="fit"){SizeCommand(msg);return;}
- if(msg.StartsWith("frame:")||msg.StartsWith("ink:")){
- try{
- string reply=msg.StartsWith("frame:")?await ReadImage(Convert.FromBase64String(msg.Substring(6))):await ReadInk(msg.Substring(4));
- core.PostWebMessageAsString(reply);
- }catch(Exception ex){core.PostWebMessageAsString("ERROR "+ex.Message);}
- return;
- }
- if(msg!="scan")return;
- using(var dlg=new OpenFileDialog{Filter="Image|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff"}){
- if(dlg.ShowDialog(this)!=DialogResult.OK)return;
- try{
- var ocr=OcrEngine.TryCreateFromUserProfileLanguages();if(ocr==null)throw new Exception("Install a Windows OCR language pack.");
- var file=await ReadOperation(StorageFile.GetFileFromPathAsync(dlg.FileName));
- using(var stream=await ReadOperation(file.OpenReadAsync())){
- var dec=await ReadOperation(BitmapDecoder.CreateAsync(stream));
- if(dec.PixelWidth>OcrEngine.MaxImageDimension||dec.PixelHeight>OcrEngine.MaxImageDimension)throw new Exception("Crop the image to the expression and try again.");
- using(var img=await ReadOperation(dec.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied))){
- var result=await ReadOperation(ocr.RecognizeAsync(img));core.PostWebMessageAsString(result.Text);
- }}
- }catch(Exception ex){MessageBox.Show(this,ex.Message,"Image recognition");}
- }};
- core.NavigationCompleted+=async (sender,args)=>{
-   try{
-     if(!args.IsSuccess)throw new IOException("Unable to load Calculator.html.");
-     if(pad.Loading)await InitializePage(core,pin);
-   }catch(Exception ex){StartupError(ex);}
- };
- core.Navigate(uri);
- }catch(Exception ex){StartupError(ex);}
- }
 }
-
-

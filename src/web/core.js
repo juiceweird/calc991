@@ -1,4 +1,3 @@
-
 'use strict';
 
 const $=s=>document.querySelector(s), el=id=>document.getElementById(id), E=el('expr'), R=el('result'), S=$('section'), main=$('main');
@@ -177,8 +176,7 @@ c.onpointermove=e=>{if(drag){cx=drag[2]-(e.clientX-drag[0])/scale;cy=drag[3]+(e.
 let ro=new ResizeObserver(draw);ro.observe(c);cleanup=()=>ro.disconnect();update()}
 
 function help(){page('Help','<b>Keyboard</b><p>Enter or = calculates. Escape closes a menu or clears the line. Use ↑ and ↓ for history. Click a finished expression to edit it.</p><b>Key colors</b><p>Press Shift for a gold label or Alpha for a violet label. The modifier applies to the next key. S⇔D switches fractions and decimals.</p><b>Expressions</b><p>Try sin(30), log(100), ln(e), sqrt(2), 5!, 2^8, (3+2i)*(5-3i), or x^2-4=0. Use commas between arguments. Press CALC to set variables.</p><b>Precision</b><p>Standard mode uses floating-point arithmetic. Choose High precision for more digits. Symbolic and high-precision functions use radians. Integrals, graph points and derivatives are numerical estimates.</p>'+row(btn('Functions',()=>functionsPage()),btn('Mode',modes)))}
-function scan(){page('Scan math','<small>Choose a cropped image with one printed expression. Check the recognized text before calculating. Windows OCR works best on a single line.</small>'+row(btn('Choose image',()=>window.chrome?.webview?window.chrome.webview.postMessage('scan'):toast('Open Calc991.exe to use Windows OCR'),'primary'))+field('ocr','Expression','',true)+row(btn('Use expression',()=>{let x=v('ocr');closePage();recall(x)})))}
-window.chrome?.webview?.addEventListener('message',e=>{if(el('ocr'))el('ocr').value=e.data.replace(/[‐‑–—]/g,'-').replace(/(\d)\s*[xX]\s*(?=\d)/g,'$1×')})
+function scan(){toast('Open Calc991.exe to use Windows OCR')}
 function more(){page('More',grid([['History',hist],['User functions',customFns],['Notebook',notebook],['Result format',()=>done?details():settings()],['High precision',precision],['Factorization',()=>command('factors')],['Variables',()=>vars()],['Themes',palette],['Settings',settings],['Help',help]].map(([k,f])=>btn(k,f))),null)}
 function command(k){
 try{

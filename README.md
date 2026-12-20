@@ -16,7 +16,7 @@
 
 ## What you can do
 
-**Start with a lightweight keypad.** The Windows app handles everyday arithmetic, powers and trigonometry in one process. Choose a tool such as Graph or insert a fraction to load the full editor on demand. The current expression and answer carry over. Press **AC** and leave the line empty for 2.5 seconds to release the editor, or use **F9** to switch manually.
+**Native Windows preview.** The keypad, editor, tools and graphs use Windows Forms and GDI+. A small C# evaluator handles common calculations. The app loads its offline scripting engine on demand for advanced tools. This preview uses a separate data folder. Keep your previous version if you need access to older browser data.
 
 **Write equations the way they look on paper.** Build a fraction, put a square root in the numerator, then jump to the denominator with the arrow keys. You can leave a box empty and come back to it later. Press **S⇔D** to switch between fractions and decimals.
 
@@ -35,18 +35,16 @@
 
 ## Build and run
 
-Use **Windows 10 or 11 x64** with Python 3.10+, .NET Framework 4.6.2 or later, and the Microsoft Edge WebView2 Runtime. The repository includes the JavaScript libraries and WebView2 bindings. The build runs offline.
+Use **Windows 10 or 11 x64** with Python 3.10+ and .NET Framework 4.8. The repository contains the x64 engine and the calculation libraries. Building and running the desktop app requires no browser runtime or network connection.
 
 From the repository root in PowerShell, run
 
 ```powershell
 .\Build.ps1
-.\dist\Calc991\Calc991.exe
+.\dist\Calc991-Native\Calc991.exe
 ```
 
-Keep the **entire** `dist\Calc991` folder together when moving the app. The executable loads `Calculator.html` and the WebView2 DLLs beside it.
-
-For the browser version, run `python scripts/bundle.py` and open `dist/Calc991/Calculator.html` in a Chromium browser. Windows OCR, camera capture and handwriting recognition require the desktop app.
+Keep `Calc991.exe`, `CalcEngine.dll` and `THIRD-PARTY-NOTICES.txt` together. For the separate browser edition, run `python scripts/bundle.py` and open `dist/Browser/Calculator.html`.
 
 ## Try the graph above
 
@@ -60,11 +58,12 @@ The [user guide](docs/guide.md) covers keyboard shortcuts, notebook examples, de
 
 | Directory | Contents |
 | --- | --- |
-| [src/desktop](src/desktop) | Windows keypad, expression evaluator, window sizing, OCR and ink recognition |
+| [src/desktop](src/desktop) | Windows keypad, drawing, controls, camera, OCR and ink recognition |
+| [src/engine](src/engine) | Embedded runtime bridge and native layout instructions |
 | [src/web](src/web) | Calculator interface, expression editor, graphing and computation worker |
 | [assets](assets) | Application icon and keypad artwork |
 | [scripts](scripts) | Python builders for the native keypad resources and offline HTML |
-| [vendor](vendor) | JavaScript libraries and WebView2 binaries |
+| [vendor](vendor) | Calculation libraries and QuickJS-NG for Windows |
 | [docs](docs) | User guide and screenshots |
 
 ## How it was built
@@ -75,19 +74,13 @@ The starting point was a 1080 × 2400 screenshot of CalcES. Removing the phone s
 
 The main and alternate keypads use artwork cropped from the reference app. Each key has its own button and input handler. Positions are stored relative to the calculator area so the controls scale with the window.
 
-### Keeping the keypad lightweight
+### Native Windows rendering
 
-[QuickPad](src/desktop/QuickPad.cs) draws the keypad from a single bitmap sized to the current window. [QuickMath](src/desktop/QuickMath.cs) evaluates a limited set of real expressions. When a calculation needs more than that, the [desktop bridge](src/web/desktop.js) transfers the expression, selection and recent history to the full editor. It also replays any keys pressed while the editor was opening. Returning to the keypad disposes the WebView2 control.
+[QuickPad](src/desktop/QuickPad.cs) handles the standard keys with [QuickMath](src/desktop/QuickMath.cs). The first structured field or tool passes the expression, selection, answer and pending history to [NativePad](src/desktop/NativePad.cs). Both views draw the same key artwork. The Windows host requests a 68,000,000-byte maximum resident working set. This limit is separate from committed memory, and Windows may page out data under pressure.
 
-### From an editable expression to a result
+The [resource builder](scripts/native.py) embeds the shared field editor, calculation functions and panel definitions. [QuickJS-NG](https://github.com/quickjs-ng/quickjs/releases/tag/v0.18.0) runs this logic in process, without its standard host library. The [layout code](src/engine/layout.js) produces drawing commands. Windows Forms handles text entry, keyboard and pointer events. GDI+ draws formulas, graphs, menus and skins. Some fonts, typesetting and panel spacing still differ from the browser edition.
 
-The [expression editor](src/web/fields.js) maps visual fields back to ranges in a text expression. That lets a click inside a denominator move the cursor to the right place even when the fraction contains a nested root. An empty field stays visible until you fill it in. Pressing Enter takes you to a missing value before evaluation.
-
-The calculator uses **math.js** for numerical work, **Nerdamer** for symbolic algebra and **KaTeX** for mathematical typesetting. Symbolic and high-precision calculations run in a [Web Worker](src/web/worker.js) so the interface can keep responding.
-
-### Packaging for Windows
-
-The [bundler](scripts/bundle.py) embeds the interface, key artwork, libraries and worker in one HTML file. A [C# WinForms host](src/desktop/Calc.cs) loads it in WebView2 and connects it to Windows OCR and ink services. The calculator needs no local server or connected phone.
+Math.js handles numerical evaluation. A separate context runs high-precision calculations and symbolic algebra with Nerdamer on a background thread. The app releases that context after each request. The optional [DLL rebuild script](scripts/rebuild-engine.ps1) uses Zig 0.14.1 and verifies the pinned source archive.
 
 ---
 

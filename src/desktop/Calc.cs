@@ -15,8 +15,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("Calc 991 Desktop")]
 [assembly:AssemblyDescription("Offline scientific calculator")]
 [assembly:AssemblyProduct("Calc 991 Desktop")]
-[assembly:AssemblyVersion("1.2.1.0")]
-[assembly:AssemblyFileVersion("1.2.1.0")]
+[assembly:AssemblyVersion("1.2.2.0")]
+[assembly:AssemblyFileVersion("1.2.2.0")]
 class Calc : Form {
  readonly WebView2 view = new WebView2();
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();

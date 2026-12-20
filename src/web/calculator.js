@@ -53,13 +53,19 @@ style=function(){
  signal()
 }
 setMode=function(m){oldSetMode(m);signal()}
+function directionPad(){
+ const button=key=>'<button data-command="'+key+'" aria-label="'+key+'"></button>'
+ return '<div id="joy" style="'+region([360,894,360,278])+'background-image:url('+art.dpad+')">'+
+  '<div class="directions">'+['up','down','left','right'].map(button).join('')+'</div>'+
+  button('equal')+'</div>'
+}
 build=function(){
  navs[9][0]=cfg.angle+' · Angle unit'
  bar.innerHTML=art.bar.map((r,i)=>face(r,navs[i],true)).join('')
  let last=bar.lastElementChild
  if(cfg.angle!=='DEG'){last.style.backgroundImage='none';last.innerHTML='<span style="display:grid;place-items:center;width:87%;height:80%;background:#282a2c;border-radius:4cqw;border:1px solid #535658;font-size:3.2cqw">'+cfg.angle.slice(0,3)+'</span>'}
  let layout=second?secondary:primary
- pad.innerHTML=(second?art.second:art.keys).map((r,i)=>face(r,layout[i])).join('')+(second?face(art.space,null):'<div id="joy" style="'+region([360,894,360,278])+'background-image:url('+art.dpad+')">'+[['up',25,0,50,35],['down',25,65,50,35],['left',0,20,39,60],['right',61,20,39,60],['equal',39,35,22,30]].map(([k,x,y,w,h])=>'<button data-command="'+k+'" aria-label="'+k+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"></button>').join('')+'</div>')
+ pad.innerHTML=(second?art.second:art.keys).map((r,i)=>face(r,layout[i])).join('')+(second?face(art.space,null):directionPad())
  setMode('');style()
 }
 function openPanel(cls,title,html,back=null){oldPage(title,html,back);screen=title||cls;V.className='show '+cls
@@ -325,7 +331,9 @@ main.addEventListener('click',e=>{if(e.target.closest('.face,#joy'))keySound()},
 document.addEventListener('keydown',e=>{
  if(screen)return
  let key=e.key==='Enter'?'@equal':e.key==='Backspace'?'@del':e.key==='*'?'×':e.key==='/'?'÷':e.key==='-'?'−':e.key
- let target=[...document.querySelectorAll('[data-t]')].find(b=>b.dataset.t===key)
+ const arrow=key.startsWith('Arrow')?key.slice(5).toLowerCase():''
+ const target=arrow?document.querySelector('#joy [data-command="'+arrow+'"]'):
+  [...document.querySelectorAll('[data-t]')].find(b=>b.dataset.t===key)
  if(target){target.classList.add('hit');setTimeout(()=>target.classList.remove('hit'),110)}
 },true)
 

@@ -1,0 +1,30 @@
+#display{font-family:var(--font,"Cambria Math"),"Cambria Math",math}
+#display #result,#display #pretty,#display #expr{font-family:inherit;font-variant-numeric:lining-nums tabular-nums}
+#display #pretty.structured{position:relative;pointer-events:auto;cursor:text;overflow:auto;line-height:1;padding:0 .11em .06em 0;white-space:pre}
+.structured .mathRow,.structured .mathParen,.structured .mathLog,.structured .radical{display:inline-flex;align-items:center;vertical-align:middle;min-height:1em}
+.structured .mathRow{position:relative}
+.structured .quotient{display:inline-flex;flex-direction:column;text-align:center;align-items:stretch;vertical-align:middle;font-size:.91em}
+.structured .quotient>.mathRow{justify-content:center;padding:.06em .055em .10em}
+.structured .quotient>.mathRow+.mathRow{border-top:max(1px,.069em) solid;padding:.15em .055em .085em}
+.structured .operand{display:inline-block;position:relative;width:.612em;height:.91em;box-sizing:border-box;background:transparent;border:max(1px,.076em) solid color-mix(in srgb,currentColor 60%,transparent);cursor:text}
+.structured .raised>.mathRow>.operand{width:.633em}
+.structured .operand::after{content:"";position:absolute;inset:-.14em -.1em}
+.structured .activeOperand{border-color:#7446d2;background:#926cef25}
+.structured .mathCaret{position:relative;display:inline-block;width:0;height:1em;align-self:center}
+.structured .mathCaret::after{content:"";position:absolute;inset:-.08em auto -.08em 0;width:max(1px,.074em);background:#8054ed;animation:blink 1.05s infinite steps(1)}
+.structured .mathOp{font-size:.71em;margin:0 .12em}
+.structured .raised,.structured .lowered,.structured .rootIndex{font-size:.82em;display:inline-flex;align-items:center;position:relative;top:-.66em;line-height:1;padding:0 .065em}
+.structured .raised{margin-block:.66em}
+.structured .lowered{top:.4em;margin-block:.4em}
+.structured .rootIndex{top:-.58em;margin-right:-.27em;margin-block:.63em}
+.structured .radical{margin:.15em .06em .06em 0;align-items:stretch}
+.structured .radical>svg{width:.65em;height:auto;min-height:1.14em}
+.structured .radical>.mathRow{border-top:max(1px,.065em) solid;padding:.08em .08em 0}
+.structured .bracket{width:.27em;align-self:stretch;display:inline-block;min-height:1.05em;position:relative}
+.structured .bracket::before{content:"";position:absolute;top:0;bottom:0;width:100%;border-radius:48%}
+.structured .leftBracket::before{left:.025em;border-left:max(1px,.098em) solid}
+.structured .rightBracket::before{right:.025em;border-right:max(1px,.098em) solid}
+.structured .matched,.structured .selectedMath{background:#966aff42}
+.structured .mathParen{gap:.065em}
+.structured .quotient .quotient,.structured .raised .raised{font-size:.9em}
+#edit:has(.structured){margin-top:0}

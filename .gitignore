@@ -1,0 +1,17 @@
+# Build output
+/built.html
+/Calc991/*.exe
+/Calc991/*.pdb
+/Calc991/Calculator.html
+/checks/
+/dist/
+*.zip
+*.tgz
+*.apk
+*.log
+__pycache__/
+node_modules/
+.env*
+.vs/
+*.user
+*.WebView2/

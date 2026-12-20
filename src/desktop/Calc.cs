@@ -15,10 +15,9 @@ using System.Reflection;
 [assembly:AssemblyTitle("Calc 991 Desktop")]
 [assembly:AssemblyDescription("Offline scientific calculator")]
 [assembly:AssemblyProduct("Calc 991 Desktop")]
-[assembly:AssemblyVersion("1.2.2.0")]
-[assembly:AssemblyFileVersion("1.2.2.0")]
-class Calc : Form {
- readonly WebView2 view = new WebView2();
+[assembly:AssemblyVersion("1.3.0.0")]
+[assembly:AssemblyFileVersion("1.3.0.0")]
+partial class Calc : Form {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [STAThread] static void Main(){
  try{if(!SetProcessDpiAwarenessContext(new IntPtr(-4)))SetProcessDPIAware();}
@@ -252,20 +251,32 @@ class Calc : Form {
  ClientSize=new Size(Round(700*Aspect),700);
  Location=new Point(home.Left+(home.Width-Width)/2,home.Top+(home.Height-Height)/2);
  Load+=delegate{LoadPlacement();};
-  BackColor=Color.FromArgb(22,25,28);view.Dock=DockStyle.Fill;Controls.Add(view);
- Shown+=async delegate{
+ BackColor=Color.FromArgb(22,25,28);
+ StartPad();
+ }
+ public async void OpenFull(bool pin=false){
+ if(pad.Loading||view!=null)return;
+ pad.Loading=true;
+ pad.Invalidate();
+ view=new WebView2();
+ view.Dock=DockStyle.Fill;
+ Controls.Add(view);view.SendToBack();
  try{
  var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Calc991Desktop","Browser"));
+ if(IsDisposed)return;
  await view.EnsureCoreWebView2Async(env);
+ if(IsDisposed)return;
  var core=view.CoreWebView2;
  core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsStatusBarEnabled=false;core.Settings.IsZoomControlEnabled=false;core.Settings.IsPinchZoomEnabled=false;
  string uri=new Uri(Path.Combine(Application.StartupPath,"Calculator.html")).AbsoluteUri;
  core.NavigationStarting+=(s,e)=>{if(e.Uri!=uri)e.Cancel=true;};
  core.NewWindowRequested+=(s,e)=>e.Handled=true;
  core.WebMessageReceived+=async (s,e)=>{
- if(e.Source!=uri)return;
+ if(e.Source!=uri||view==null||view.CoreWebView2!=core)return;
  string msg=e.TryGetWebMessageAsString();
  if(msg==null||msg.Length>10000000)return;
+ if(msg.StartsWith("state:")){ReceiveState(msg.Substring(6));return;}
+ if(msg=="native"){BeginInvoke((MethodInvoker)LeaveWeb);return;}
  if(msg=="larger"||msg=="smaller"||msg=="reset"||msg=="fit"){SizeCommand(msg);return;}
  if(msg.StartsWith("frame:")||msg.StartsWith("ink:")){
  try{
@@ -288,9 +299,14 @@ class Calc : Form {
  }}
  }catch(Exception ex){MessageBox.Show(this,ex.Message,"Image recognition");}
  }};
- core.Navigate(uri);
- }catch(Exception ex){MessageBox.Show("Open Calculator.html in your browser, or install the Microsoft Edge WebView2 runtime.\n"+ex.Message);Close();}
+ core.NavigationCompleted+=async (sender,args)=>{
+   try{
+     if(!args.IsSuccess)throw new IOException("Unable to load Calculator.html.");
+     if(pad.Loading)await InitializePage(core,pin);
+   }catch(Exception ex){StartupError(ex);}
  };
+ core.Navigate(uri);
+ }catch(Exception ex){StartupError(ex);}
  }
 }
 

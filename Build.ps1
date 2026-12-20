@@ -18,10 +18,12 @@ try {
 
     Copy-Item -Path 'vendor\webview2\*.dll' -Destination $output -Force
     Copy-Item -LiteralPath 'THIRD-PARTY-NOTICES.txt' -Destination $output -Force
+    python scripts\keypad.py
+    if ($LASTEXITCODE -ne 0) { throw 'Could not build the native keypad.' }
     $references = Get-ChildItem -LiteralPath $metadata -Filter '*.winmd' |
         ForEach-Object { '/reference:' + $_.FullName }
     $options = @(
-        '/nologo', '/target:winexe', '/platform:x64',
+        '/nologo', '/codepage:65001', '/optimize+', '/resource:dist\keypad.bin,keypad.bin', '/reference:System.Web.Extensions.dll', '/target:winexe', '/platform:x64',
         '/win32icon:assets\calc.ico', "/out:$output\Calc991.exe",
         "/reference:$output\Microsoft.Web.WebView2.Core.dll",
         "/reference:$output\Microsoft.Web.WebView2.WinForms.dll",
@@ -29,7 +31,8 @@ try {
         "/reference:$framework\System.Runtime.dll",
         "/reference:$framework\System.Threading.Tasks.dll"
     )
-    & $compiler @options @references 'src\desktop\Calc.cs'
+    $sources = Get-ChildItem -LiteralPath 'src\desktop' -Filter '*.cs' | ForEach-Object { $_.FullName }
+    & $compiler @options @references @sources
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the Windows host.' }
     Write-Output "Ready in $output\Calc991.exe"
 } finally {

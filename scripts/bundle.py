@@ -28,7 +28,7 @@ def build() -> None:
     calculator = embed(
         read(WEB / "calculator.js"), "null /* KEYPAD_ART */", read(ROOT / "assets" / "art.json")
     )
-    code = read(WEB / "core.js") + calculator + "\n" + read(WEB / "fields.js") + "\n"
+    code = read(WEB / "core.js") + calculator + "\n" + read(WEB / "fields.js") + "\n" + read(WEB / "desktop.js") + "\n"
 
     # The worker loads the symbolic engine on demand. Keep both inert on the UI thread.
     libraries = (

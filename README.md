@@ -16,6 +16,8 @@
 
 ## What you can do
 
+**Start with a lightweight keypad.** The Windows app handles everyday arithmetic, powers and trigonometry in one process. Choose a tool such as Graph or insert a fraction to load the full editor on demand. The current expression and answer carry over. Press **AC** and leave the line empty for 2.5 seconds to release the editor, or use **F9** to switch manually.
+
 **Write equations the way they look on paper.** Build a fraction, put a square root in the numerator, then jump to the denominator with the arrow keys. You can leave a box empty and come back to it later. Press **S⇔D** to switch between fractions and decimals.
 
 **Explore a graph.** Plot Cartesian, polar, parametric or implicit curves. Drag to pan, scroll to zoom, and use the graph tools to trace a point, find roots or draw a tangent. Save the plot as a PNG.
@@ -58,10 +60,10 @@ The [user guide](docs/guide.md) covers keyboard shortcuts, notebook examples, de
 
 | Directory | Contents |
 | --- | --- |
-| [src/desktop](src/desktop) | C# Windows host, window sizing, OCR and ink recognition |
+| [src/desktop](src/desktop) | Windows keypad, expression evaluator, window sizing, OCR and ink recognition |
 | [src/web](src/web) | Calculator interface, expression editor, graphing and computation worker |
 | [assets](assets) | Application icon and keypad artwork |
-| [scripts](scripts) | Python bundler for the offline HTML file |
+| [scripts](scripts) | Python builders for the native keypad resources and offline HTML |
 | [vendor](vendor) | JavaScript libraries and WebView2 binaries |
 | [docs](docs) | User guide and screenshots |
 
@@ -72,6 +74,10 @@ The [user guide](docs/guide.md) covers keyboard shortcuts, notebook examples, de
 The starting point was a 1080 × 2400 screenshot of CalcES. Removing the phone status area, banner and navigation strip left a calculator measuring 1080 × 2094 pixels. That reduces to **180∶349**, the aspect ratio the Windows host maintains as you resize it. The title bar and borders sit outside that area.
 
 The main and alternate keypads use artwork cropped from the reference app. Each key has its own button and input handler. Positions are stored relative to the calculator area so the controls scale with the window.
+
+### Keeping the keypad lightweight
+
+[QuickPad](src/desktop/QuickPad.cs) draws the keypad from a single bitmap sized to the current window. [QuickMath](src/desktop/QuickMath.cs) evaluates a limited set of real expressions. When a calculation needs more than that, the [desktop bridge](src/web/desktop.js) transfers the expression, selection and recent history to the full editor. It also replays any keys pressed while the editor was opening. Returning to the keypad disposes the WebView2 control.
 
 ### From an editable expression to a result
 

@@ -1,0 +1,75 @@
+name: Publish Calc991 v1.2.2
+on:
+  push:
+    branches: ['release/v1.2.2']
+
+permissions:
+  contents: write
+
+concurrency: publish-calc991-v1.2.2
+
+jobs:
+  windows:
+    if: github.repository == 'juiceweird/calc991'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Check out the verified source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a0e0ace78daa9ac17f59b61d17a5ad6f3826a0dc
+          persist-credentials: false
+      - name: Build and verify the portable ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\Build.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          $app = '.\dist\Calc991'
+          $version = (Get-Item "$app\Calc991.exe").VersionInfo.FileVersion
+          if ($version -ne '1.2.2.0') { throw "Unexpected version $version" }
+          if ((Get-FileHash "$app\Calculator.html").Hash -ne 'A5A9E49F50AB63651D6DD86B200DA0892596120279E99B65E07688FCBD76C45D') { throw 'Unexpected HTML build' }
+          $guide = Get-Content -LiteralPath '.\docs\guide.md' -Raw -Encoding utf8
+          $guide.Replace('(../README.md)','(https://github.com/juiceweird/calc991/tree/v1.2.2)').Replace('(images/calculator.png)','(https://github.com/juiceweird/calc991/blob/v1.2.2/docs/images/calculator.png)') | Set-Content -LiteralPath "$app\Guide.md" -Encoding utf8
+          $zip = 'Calc991-v1.2.2-Windows-x64.zip'
+          Compress-Archive -Path $app -DestinationPath $zip -CompressionLevel Optimal
+          Expand-Archive -LiteralPath $zip -DestinationPath '.\unpacked'
+          $names = @('Calc991.exe','Calculator.html','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','THIRD-PARTY-NOTICES.txt','Guide.md')
+          foreach ($name in $names) {
+              if ((Get-FileHash "$app\$name").Hash -ne (Get-FileHash ".\unpacked\Calc991\$name").Hash) { throw "Bad archive entry $name" }
+          }
+          if (@(Get-ChildItem '.\unpacked' -File -Recurse).Count -ne $names.Count) { throw 'Unexpected ZIP contents' }
+          $sum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sum  $zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+          Write-Output "$sum  $zip"
+      - name: Publish v1.2.2 with the Windows ZIP and checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $notes = @'
+          ### Fixed directional pad
+
+          - Each arrow now highlights the wedge between the diagonal dividers on hover and darkens on press.
+          - The click areas follow the same boundaries, with a separate center button.
+          - Keyboard arrows give matching visual feedback.
+
+          **Upgrading from v1.2.1** — Close the app and extract the entire new ZIP. The fix is inside Calculator.html, so replacing only the EXE will leave the old behavior in place.
+
+          ### Run on Windows
+
+          1. Download **Calc991-v1.2.2-Windows-x64.zip** from Assets.
+          2. Extract the full archive and open **Calc991.exe** in the Calc991 folder.
+          3. Keep Calculator.html and all three DLLs alongside the executable.
+
+          Requires the Microsoft Edge WebView2 Runtime and .NET Framework 4.6.2 or later. The executable is unsigned. The included HTML also opens in a Chromium browser, with OCR, camera and Windows Ink available in the desktop app.
+
+          [User guide](https://github.com/juiceweird/calc991/blob/v1.2.2/docs/guide.md) · [Third-party notices](https://github.com/juiceweird/calc991/blob/v1.2.2/THIRD-PARTY-NOTICES.txt)
+
+          For private evaluation. Review rights to the captured keypad artwork and branding before redistribution.
+          '@
+          $notes | Set-Content -LiteralPath 'release-notes.md' -Encoding utf8
+          $zip = 'Calc991-v1.2.2-Windows-x64.zip'
+          gh release create v1.2.2 $zip "$zip.sha256" --repo juiceweird/calc991 --target a0e0ace78daa9ac17f59b61d17a5ad6f3826a0dc --title "Calc991 Desktop v1.2.2" --notes-file release-notes.md --latest
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed' }

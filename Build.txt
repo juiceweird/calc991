@@ -1,6 +1,0 @@
-Calc 991 Desktop source package
-Build on 64-bit Windows with Python 3.10+, Windows PowerShell and .NET Framework 4.6.2 or later. From the extracted source folder run Build.ps1 in PowerShell. Use a location where you have write access. The offline output will appear in the Calc991 subfolder.
-
-The math engine, baseline UI and core controls are in source.html. The desktop skin and the extra interactive screens are defined in live.css and live.js, which extend the base interface. The editable number fields are in slots.js and slots.css. art.json contains the individual control artwork. worker.js runs symbolic and precision jobs. assemble.py and pack.py generate Calculator.html, loading local math.js, Nerdamer and KaTeX. Calc.cs hosts the page in WebView2 and handles Windows OCR and ink input.
-
-No Android app or phone is required to build. The package includes third-party libraries and captured UI artwork for local evaluation. See Readme.txt and the included third-party notices before considering redistribution.

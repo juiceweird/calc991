@@ -35,6 +35,8 @@
 
 ## Build and run
 
+> These steps build the older WebView2 edition on `main`. For the current Windows app, [download the installer](https://github.com/juiceweird/calc991/releases/latest) or [build the native edition](https://github.com/juiceweird/calc991/tree/native-windows#build-and-run).
+
 Use **Windows 10 or 11 x64** with Python 3.10+, .NET Framework 4.6.2 or later, and the Microsoft Edge WebView2 Runtime. The repository includes the JavaScript libraries and WebView2 bindings. The build runs offline.
 
 From the repository root in PowerShell, run
@@ -69,25 +71,35 @@ The [user guide](docs/guide.md) covers keyboard shortcuts, notebook examples, de
 
 ## How it was built
 
-### From a phone layout to a desktop window
+The [native Windows edition](https://github.com/juiceweird/calc991/tree/native-windows) uses two views that share the same keypad. A small C# calculator handles everyday arithmetic. The full editor loads on demand for structured expressions, graphs and other tools.
 
-The starting point was a 1080 × 2400 screenshot of CalcES. Removing the phone status area, banner and navigation strip left a calculator measuring 1080 × 2094 pixels. That reduces to **180∶349**, the aspect ratio the Windows host maintains as you resize it. The title bar and borders sit outside that area.
+### Fitting the keypad to a desktop window
 
-The main and alternate keypads use artwork cropped from the reference app. Each key has its own button and input handler. Positions are stored relative to the calculator area so the controls scale with the window.
+The CalcES reference image was 1080 × 2400 pixels. Cropping out the status bar, ad banner and navigation strip left **1080 × 2094**, or **180∶349**. The [Windows host](https://github.com/juiceweird/calc991/blob/native-windows/src/desktop/Calc.cs) keeps that ratio for the calculator area, with the title bar and borders outside it. [QuickPad](https://github.com/juiceweird/calc991/blob/native-windows/src/desktop/QuickPad.cs) scales the artwork to the window and maps each click back to the original coordinates. That keeps the clickable area aligned with the key as the window changes size.
 
-### Keeping the keypad lightweight
+### What happens when you press a key
 
-[QuickPad](src/desktop/QuickPad.cs) draws the keypad from a single bitmap sized to the current window. [QuickMath](src/desktop/QuickMath.cs) evaluates a limited set of real expressions. When a calculation needs more than that, the [desktop bridge](src/web/desktop.js) transfers the expression, selection and recent history to the full editor. It also replays any keys pressed while the editor was opening. Returning to the keypad disposes the WebView2 control.
+[QuickMath](https://github.com/juiceweird/calc991/blob/native-windows/src/desktop/QuickMath.cs) evaluates everyday expressions in C#. For example, it evaluates `2 + 3 × 4` as `14` without starting the full math engine. Insert a fraction or open Graph and [NativePad](https://github.com/juiceweird/calc991/blob/native-windows/src/desktop/NativePad.cs) picks up the expression, cursor selection, last answer and recent history.
 
-### From an editable expression to a result
+The earlier Windows edition used WebView2 for the full editor. The native version runs the shared JavaScript logic inside the calculator process with [QuickJS-NG](https://github.com/juiceweird/calc991/blob/native-windows/src/desktop/Engine.cs). Windows Forms handles input and GDI+ draws the controls. That let the project keep its editor and calculation libraries while removing the browser runtime.
 
-The [expression editor](src/web/fields.js) maps visual fields back to ranges in a text expression. That lets a click inside a denominator move the cursor to the right place even when the fraction contains a nested root. An empty field stays visible until you fill it in. Pressing Enter takes you to a missing value before evaluation.
+The [resource builder](https://github.com/juiceweird/calc991/blob/native-windows/scripts/native.py) bundles the editor and tool definitions for the Windows build. The repository includes a prebuilt QuickJS-NG library and a [script to rebuild it](https://github.com/juiceweird/calc991/blob/native-windows/scripts/rebuild-engine.ps1) from a verified source archive.
 
-The calculator uses **math.js** for numerical work, **Nerdamer** for symbolic algebra and **KaTeX** for mathematical typesetting. Symbolic and high-precision calculations run in a [Web Worker](src/web/worker.js) so the interface can keep responding.
+The app asks Windows for a **68 MB working set** during use and **29 MB** after six idle seconds on the basic keypad. These targets cover the pages Windows keeps in physical memory. Total memory committed by the process can be higher.
 
-### Packaging for Windows
+### Drawing editable math and graphs
 
-The [bundler](scripts/bundle.py) embeds the interface, key artwork, libraries and worker in one HTML file. A [C# WinForms host](src/desktop/Calc.cs) loads it in WebView2 and connects it to Windows OCR and ink services. The calculator needs no local server or connected phone.
+Try putting a square root in the numerator of a fraction and leaving the denominator empty. The [editor](https://github.com/juiceweird/calc991/blob/native-windows/src/web/fields.js) tracks where each field belongs in the expression. The [layout code](https://github.com/juiceweird/calc991/blob/native-windows/src/engine/layout.js) measures the fraction, stretches the surrounding parentheses to fit and draws a `□` where the missing value goes. Click that box and the cursor lands in the denominator.
+
+The [graph view](https://github.com/juiceweird/calc991/blob/native-windows/src/desktop/Plot.cs) caches the plotted curves as a bitmap. Pressing a key on the mini keyboard can redraw the key highlight without redrawing every curve. When the plot changes, the view rebuilds the bitmap.
+
+For numerical work, Calc991 uses math.js. Symbolic algebra uses Nerdamer. [High-precision and symbolic calculations](https://github.com/juiceweird/calc991/blob/native-windows/src/web/worker.js) run on a background thread in a separate engine that Calc991 releases when the calculation finishes.
+
+### Shipping a single Windows installer
+
+[WiX packages](https://github.com/juiceweird/calc991/blob/native-windows/scripts/package-windows.ps1) the app, calculation engine and third-party notices into one setup EXE. Setup installs for the current Windows account and adds a Start menu shortcut. History, notebooks and skins live in the user profile so an upgrade can replace the program files without touching saved work.
+
+Starting with v2.3.0, the [updater](https://github.com/juiceweird/calc991/blob/native-windows/src/desktop/Updates.cs) checks the release signature against an embedded public key. It verifies the version and installer contents after download, then checks them again after the calculator closes, just before setup runs. Users can choose notifications or manual checks under **… → Windows options**.
 
 ---
 

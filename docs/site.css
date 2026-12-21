@@ -1,0 +1,101 @@
+* { box-sizing:border-box }
+:root { --ink:#202222; --paper:#faf9f5; --fire:#d64419; --line:#dcdcd4; --muted:#535653 }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 "Segoe UI",system-ui,sans-serif; -webkit-font-smoothing:antialiased }
+a { color:inherit; text-underline-offset:.19em; text-decoration-color:#95958d }
+a:hover,summary:hover { color:var(--fire) }
+a:focus-visible,button:focus-visible,summary:focus-visible { outline:3px solid #2570a1; outline-offset:4px }
+.wrap { margin:auto; width:min(1152px,88%) }
+header,footer,nav,.wordmark,.download,.meta,.kicker { display:flex; align-items:center }
+header,footer { justify-content:space-between; gap:16px; font-size:14px; font-weight:550 }
+header { min-height:84px; border-bottom:1px solid var(--line) }
+header a,footer a,.download { text-decoration:none }
+.wordmark { gap:9px; font-size:24px; letter-spacing:-1.15px; font-weight:750 }
+nav { gap:clamp(20px,3vw,44px) }
+.github { border:1px solid #b8bab5; border-radius:9px; padding:7px 15px }
+.github span { font-size:16px; margin-left:6px }
+.hero { display:grid; grid-template-columns:49% 51%; align-items:center; padding:clamp(40px,4.5vw,70px) 0 }
+.pitch { padding-left:2%; z-index:1 }
+.kicker { gap:10px; font:600 12px/1.4 Consolas,"Courier New",monospace; letter-spacing:.115em; text-transform:uppercase; color:#585950 }
+.kicker::before { content:""; width:26px; height:2px; background:var(--fire) }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(48px,5.6vw,78px); font-weight:660; line-height:1.02; letter-spacing:-.065em; margin:24px 0 22px }
+em { font:italic 1.18em/.99 Georgia,serif; color:var(--fire); letter-spacing:-.055em }
+.intro { font-size:clamp(17px,1.35vw,19px); line-height:1.55; max-width:425px; color:var(--muted); margin-bottom:31px }
+.download { width:fit-content; max-width:100%; justify-content:center; gap:13px; border-radius:12px; padding:17px 22px; background:var(--ink); color:white; font-size:17px; font-weight:600; transition:background .15s }
+.download:hover { color:white; background:#3d4140 }
+svg:not([fill]) { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round }
+.download svg:last-child { margin-left:16px }
+.meta { flex-wrap:wrap; gap:8px; font-size:13px; margin-top:15px }
+.meta span { color:#86847d }
+.requirement { font-size:13px; line-height:1.7; margin-top:9px; color:#646560 }
+.preview { position:relative; isolation:isolate; display:grid; justify-items:center; gap:24px }
+.paper { position:absolute; z-index:-1; inset:-3% -6% 4%; display:grid; align-items:center; overflow:hidden }
+.paper::before { content:""; position:absolute; inset:0; background:linear-gradient(#c9c8bb77 1px,transparent 1px),linear-gradient(90deg,#c9c8bb77 1px,transparent 1px); background-size:27px 27px; background-position:center; mask-image:radial-gradient(ellipse closest-side,#000 64%,transparent 114%) }
+.paper svg { position:relative; width:100%; color:var(--fire); overflow:visible }
+.axis { stroke:#c2bfb4; stroke-width:1 }
+.curve { stroke:currentColor; stroke-width:2.2 }
+.guide { stroke:currentColor; stroke-width:1; stroke-dasharray:4 5 }
+.paper circle { fill:var(--paper); stroke:currentColor; stroke-width:2.7 }
+.paper text { font:italic 22px Georgia,serif; fill:currentColor }
+.screen { width:clamp(235px,20vw,274px); padding:6px; background:#202227; border:1px solid #151718; border-radius:19px; box-shadow:inset 0 1px 1px #ffffff61,0 2px 0 #0c0d10,0 9px 14px -8px #22190855,0 27px 58px -14px #25190255 }
+.screen img { display:block; width:100%; height:auto; aspect-ratio:451/889; object-fit:contain; border-radius:12px; background:#202227 }
+.switcher:not([hidden]) { display:flex; gap:3px; padding:4px; background:#efeee8; border:1px solid #ddddd5; border-radius:30px }
+button { font:600 14px/1.5 "Segoe UI",system-ui,sans-serif; border:0; cursor:pointer; padding:7px 18px; border-radius:24px; background:none; color:#52544f }
+button:hover { color:var(--fire) }
+button[aria-pressed="true"] { background:#fff; color:#1e211d; box-shadow:0 1px 4px #2222 }
+.features,.policy { display:grid; border-top:1px solid var(--line); padding:58px 0; gap:5% }
+.features { grid-template-columns:repeat(3,1fr) }
+.features svg { color:var(--fire); width:35px; margin:0 0 12px }
+h2 { font-weight:650; font-size:23px; line-height:1.25; letter-spacing:-.04em }
+.features p,.policy p { margin-top:11px; font-size:16px; color:var(--muted) }
+.policy { grid-template-columns:30% 1fr }
+.policy h2 { font-size:30px }
+.policy>div { min-width:0; max-width:680px }
+.policy p { margin:0 0 16px }
+.policy a,strong { color:var(--ink) }
+details { border-top:1px solid var(--line); padding:14px 0; overflow-wrap:anywhere }
+summary { font-weight:600; cursor:pointer }
+details[open] summary { margin-bottom:12px }
+.hash { display:block; background:#eeede8; padding:12px; border-radius:8px; font-size:14px }
+footer { padding:23px 0 40px; border-top:1px solid var(--line) }
+footer .wordmark { font-size:19px }
+@media (max-width:960px) {
+  .intro { max-width:95% }
+  .paper { inset:0 -8% 7% }
+  .features,.policy { gap:3% }
+  .policy h2 { font-size:26px }
+}
+@media (max-width:760px) {
+  .wrap { width:min(90%,550px) }
+  header { min-height:70px; font-size:13px }
+  .wordmark { font-size:21px; gap:6px }
+  header img { width:29px; height:29px }
+  nav { gap:13px }
+  nav a[href^="#"] { display:none }
+  .github { padding:6px 10px }
+  .github span { margin-left:2px }
+  .hero { grid-template-columns:minmax(0,1fr); gap:42px; padding:44px 0 }
+  .pitch { padding:0; text-align:center }
+  .kicker,.meta { justify-content:center }
+  .kicker { font-size:11px }
+  .kicker::before { width:18px }
+  .kicker::after { content:""; width:18px; height:2px; background:var(--fire) }
+  h1 { font-size:clamp(42px,11vw,60px); margin:19px 0 16px }
+  .intro { max-width:410px; margin:0 auto 24px; font-size:16px }
+  .download { margin:auto; font-size:16px; padding:16px 18px }
+  .download svg:last-child { margin-left:4px }
+  .meta { gap:6px }
+  .paper { inset:-3% -5% 7% }
+  .paper svg { width:124%; margin-left:-12% }
+  .screen { width:min(61vw,258px) }
+  .features,.policy { grid-template-columns:1fr; gap:26px; padding:36px 0 }
+  article { position:relative; padding-left:50px }
+  .features svg { position:absolute; left:0; top:1px; width:30px }
+  h2 { font-size:21px }
+  .features p { margin-top:6px }
+}
+@media (max-width:360px) {
+  .github { padding:5px; border:0 }
+  button { padding:7px 14px }
+  .download { padding:15px 12px; gap:9px }
+}

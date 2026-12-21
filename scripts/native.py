@@ -62,6 +62,7 @@ code=[
  read('engine/windows.js'),
  read('engine/layout.js'),
  read('engine/desktop.js'),
+ read('engine/tools.js'),
  'renderEdit(); true'
 ]
 s='\n'.join(code)

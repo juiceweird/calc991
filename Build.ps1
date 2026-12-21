@@ -19,7 +19,7 @@ try {
     $references = Get-ChildItem -LiteralPath $metadata -Filter '*.winmd' |
         ForEach-Object { '/reference:' + $_.FullName }
     $options = @(
-        '/nologo', '/codepage:65001', '/optimize+', '/resource:dist\keypad.bin,keypad.bin', '/target:winexe', '/platform:x64',
+        '/nologo', '/reference:System.IO.Compression.dll', '/codepage:65001', '/optimize+', '/resource:dist\keypad.bin,keypad.bin', '/target:winexe', '/platform:x64',
         '/win32icon:assets\calc.ico', "/out:$output\Calc991.exe",
         '/resource:dist\program.js,program.js', '/resource:vendor\js\math.js,math.js',
         '/resource:vendor\js\nerdamer.js,nerdamer.js', '/resource:src\web\worker.js,worker.js',
@@ -27,7 +27,7 @@ try {
         "/reference:$framework\System.Runtime.dll",
         "/reference:$framework\System.Threading.Tasks.dll"
     )
-    $sources = @('Calc','QuickMath','QuickPad','DesktopState','Engine','NativePad','Paint','Camera','Finish','Menus','Frame','Equation','Motion','Tiles') | ForEach-Object { "src\desktop\$_.cs" }
+    $sources = @('Calc','QuickMath','QuickPad','DesktopState','Engine','NativePad','Paint','Camera','Finish','Menus','Frame','Equation','Motion','Plot','Integration','Backup','Tiles') | ForEach-Object { "src\desktop\$_.cs" }
     & $compiler @options @references @sources
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the Windows host.' }
     Write-Output "Ready in $output\Calc991.exe"

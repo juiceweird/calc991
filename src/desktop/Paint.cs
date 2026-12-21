@@ -65,6 +65,11 @@ internal sealed partial class NativePad {
                         }
                     }
                 }
+            }else if(a[0]=="paren"){
+                float x=origin+N(a[1]),y=top+N(a[2]),w=N(a[3]),h=N(a[4]);
+                height=Math.Max(height,y+h-top);
+                Parenthesis(g,x,y,w,h,a[5]=="(",a[7]=="match"?C("#8051ff"):color);
+                if(page<0&&I(a[6])>=0)Mark(new RectangleF(x,y,w,h),I(a[6]),"glyph");
             }else if(a[0]=="glyph"){
                 float x=origin+N(a[1]),y=top+N(a[2]),w=N(a[3]),fs=N(a[4]);var r=new RectangleF(x,y,w,fs*1.3f);height=Math.Max(height,r.Bottom-top);
                 if(a[7]=="caret")Rule(g,C("#8252ea"),1,x,y,x,r.Bottom);
@@ -121,11 +126,11 @@ internal sealed partial class NativePad {
         }
     }
     void SaveChart(string path){
-        using(var bmp=new Bitmap(800,1330))
+        using(var bmp=new Bitmap(800,plotHeight*2))
         using(var g=Graphics.FromImage(bmp)){
             g.Clear(C("#0f182a"));g.SmoothingMode=SmoothingMode.AntiAlias;
             g.ScaleTransform(2,2);g.TranslateTransform(0,-56);
-            foreach(var a in ops)GraphPart(g,a);
+            foreach(var a in scene)GraphPart(g,a);
             bmp.Save(path,ImageFormat.Png);
         }
     }
@@ -152,9 +157,13 @@ internal sealed partial class NativePad {
             case "pane":Fill(g,new RectangleF(5,Y0-5,390,718-Y0),C("#272c37"),11);break;
             case "chart":Fill(g,new RectangleF(0,0,400,56),C("#21262b"));
                 Fill(g,new RectangleF(0,721,400,55),C("#21262b"));
-                chartState=g.Save();var area=new RectangleF(0,56,400,665);g.SetClip(area);Mark(area,-3,"chart");break;
+                chartState=g.Save();var area=new RectangleF(0,56,400,plotHeight);g.SetClip(area);Mark(area,-3,"chart");Plot(g);break;
             case "chartEnd":g.Restore(chartState);break;
-            case "path":case "poly":case "pixel":case "dot":case "label":GraphPart(g,a);break;
+            case "path":case "poly":case "pixel":case "dot":case "label":break;
+            case "plotTabs":
+                PlotButton(g,40,new RectangleF(55,10,88,33),"Math keys",a[1]=="1");
+                PlotButton(g,41,new RectangleF(149,10,87,33),"Sliders",a[1]=="2");break;
+            case "plotDock":PlotDock(g,a);break;
             case "strip":{
                 int k=int.Parse(a[1]);var r=BoundsOf(a);float max=Math.Max(0,N(a[6])-r.Width);
                 if(!strips.TryGetValue(k,out slide))strips[k]=slide=Math.Min(max,Math.Max(0,N(a[7])-r.Width/2));
@@ -164,6 +173,16 @@ internal sealed partial class NativePad {
             case "heading":{
                 var h=new RectangleF(N(a[1])+(a[6]=="1"?52:14),N(a[2]),N(a[3])-103,N(a[4]));
                 TextAt(g,a[5],h,19,PanelInk,false,Strong);break;
+            }
+            case "fxCard":{
+                var rect=BoundsOf(a);
+                Finish.Fade(g,rect,14,C("#353145"),C("#262432"));
+                Finish.Edge(g,rect,14,.8f,C("#4e4563"));
+                rect.Inflate(-15,0);
+                TextAt(g,"Converted amount",new RectangleF(rect.X,rect.Y+7,rect.Width,21),12,Lilac,false,Strong);
+                TextAt(g,a[6],new RectangleF(rect.X,rect.Y+25,rect.Width,44),24,PanelInk,false,Strong);
+                TextAt(g,a[7],new RectangleF(rect.X,rect.Y+67,rect.Width,25),13,Muted);
+                break;
             }
             case "feed":if(live!=null)g.DrawImage(live,BoundsOf(a));break;
             case "cv":Fill(g,BoundsOf(a),Finish.Lcd,6);break;

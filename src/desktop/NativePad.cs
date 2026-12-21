@@ -159,6 +159,7 @@ internal sealed partial class NativePad : Panel {
             host.ResizeBegin-=BeginSizing;host.ResizeEnd-=EndSizing;
             foreach(var t in clocks.Values)t.Dispose();
             foreach(var f in fonts.Values)f.Dispose();
+            if(plotImage!=null)plotImage.Dispose();
             StopCamera();motion.Dispose();preview.Dispose();errorClock.Dispose();js.Dispose();ReleaseSurface();
         }
         base.Dispose(disposing);
@@ -180,6 +181,7 @@ internal sealed partial class NativePad : Panel {
             if(page!=id){motion.Page();pressed=hover=-1;if(capture!=null)StopCamera();scroll=0;strips.Clear();ink.Clear();page=id;}
             extent=p==null?0:Math.Max(0,N(p[7])+N(p[6])-N(p[5]));
             scroll=Math.Min(extent,scroll);
+            if(chart||p!=null&&p[8].Contains("graph"))UpdateScene();
             chart=p!=null&&p[8].Contains("graph");
             foreach(string[] a in ops){
                 switch(a[0]){
@@ -196,7 +198,7 @@ internal sealed partial class NativePad : Panel {
                  case "beep":System.Media.SystemSounds.Asterisk.Play();break;
                  case "copy":if(a[1]!="")Clipboard.SetText(a[1]);break;
                  case "fault":Warn(a[1]);break;
-                 case "file":case "png":case "photo":case "strokes":case "job":case "paste":case "zone":case "zones":
+                 case "ratesRequest":case "skinColor":case "file":case "png":case "photo":case "strokes":case "job":case "paste":case "zone":case "zones":
                     string[] work=a;BeginInvoke((Action)(()=>Service(work,id)));break;
                 }
             }
@@ -222,6 +224,14 @@ internal sealed partial class NativePad : Panel {
     async void Service(string[] a,int id){
         if(IsDisposed)return;
         try{
+            if(a[0]=="ratesRequest"){FetchRates();return;}
+            if(a[0]=="skinColor"&&page==id){
+                using(var picker=new ColorDialog{FullOpen=true,Color=C(a[2])}){
+                    if(picker.ShowDialog(host)==DialogResult.OK&&page==id)
+                        Call("setColor",a[1]+","+Q("#"+(picker.Color.ToArgb()&0xffffff).ToString("x6")));
+                }
+                return;
+            }
             if(a[0]=="paste"){Call("key",Q(Clipboard.GetText()));return;}
             if(a[0]=="file"||a[0]=="png"){
                 using(var d=new SaveFileDialog{FileName=a[0]=="png"?"Graph1.png":Path.GetFileName(a[1])}){
@@ -418,14 +428,16 @@ internal sealed partial class NativePad : Panel {
         var p=At(e);var t=Find(p,"strip");
         if((ModifierKeys&Keys.Control)!=0)host.ScaleWindow(e.Delta>0?"larger":"smaller");
         else if(t.key>=0)motion.Scroll(t.key,strips[t.key],-e.Delta*.85f,t.max,v=>Pan(t,v));
-        else if(Find(p,"sample").key>=0)Call("skin",e.Delta>0?"-1":"1");
+        else if(Find(p,"sample").key>=0&&ops.Any(a=>a[0]=="panel"&&a[8].Contains("skins")))Call("skin",e.Delta>0?"-1":"1");
         else if(chart)Graph("wheel",p,-e.Delta);
         else if(extent>0)motion.Scroll(-1,scroll,-e.Delta*.72f,extent,ScrollPage);
     }
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;
+        if(chart)GrabGraphSelection();
         motion.StopScroll();Cancel(-1);Focus();Capture=true;downAt=At(e);held=Find(downAt);pressed=held.type=="glyph"?-1:held.key;moved=false;startScroll=scroll;
         Target row=Find(downAt,"strip");strip=row.key;if(strip>=0)startX=strips[strip];
+        if(held.type=="plotSlider")SlideGraph(downAt.X,false);
         if(held.type=="chart")Graph("pointerdown",downAt);
         if(held.type=="ink"){ink.Add(new List<PointF>());AddPoint(downAt);}
         Invalidate();
@@ -436,7 +448,8 @@ internal sealed partial class NativePad : Panel {
         if(Capture&&e.Button==MouseButtons.Left){
             float dx=p.X-downAt.X,dy=p.Y-downAt.Y;
             moved|=Math.Abs(dx)>5||Math.Abs(dy)>5;
-            if(held.type=="chart")Graph("pointermove",p);
+            if(held.type=="plotSlider")SlideGraph(p.X,false);
+            else if(held.type=="chart")Graph("pointermove",p);
             else if(held.type=="ink")AddPoint(p);
             else if(moved&&strip>=0)Pan(targets.FirstOrDefault(a=>a.type=="strip"&&a.key==strip),startX-dx);
             else if(moved&&page>=0&&held.type!="sample")ScrollPage(startScroll-dy);
@@ -449,11 +462,13 @@ internal sealed partial class NativePad : Panel {
     protected override void OnMouseUp(MouseEventArgs e){
         var p=At(e);var t=Find(p);if(page<0)motion.Release(pressed);Capture=false;pressed=-1;Invalidate();
         if(e.Button!=MouseButtons.Left)return;
+        if(held.type=="plotSlider"){SlideGraph(p.X,true);return;}
         if(held.type=="chart"){Graph("lostpointercapture",p);return;}
         if(held.type=="ink"){SendInk();return;}
-        if(moved&&held.type=="sample"){Call("skin",p.X>downAt.X?"-1":"1");return;}
+        if(moved&&held.type=="sample"&&ops.Any(a=>a[0]=="panel"&&a[8].Contains("skins"))){Call("skin",p.X>downAt.X?"-1":"1");return;}
         if(t.key!=held.key||moved&&page>=0)return;
-        if(t.type=="button")Call("click",t.key.ToString());
+        if(t.type=="plotKey")PressPlot(t.key-GraphKeys);
+        else if(t.type=="button")Call("click",t.key.ToString());
         else if(t.type=="key"||t.type=="joy")Call("btn",t.key.ToString());
         else if(t.type=="glyph")Call("cursor",(t.key+(t.key<state[16].Length&&p.X>t.rect.Left+t.rect.Width/2&&state[16].ElementAtOrDefault(t.key)!='□'?1:0)).ToString());
         else if(t.type=="outside")Call("close");

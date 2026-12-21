@@ -116,6 +116,7 @@ partial class Calc {
             item.Click+=delegate{BeginInvoke((Action)(()=>Execute(id)));};menu.Items.Add(item);
         }
         menu.Items.Add("Keyboard shortcuts…",null,delegate{BeginInvoke((Action)Shortcuts);}).Padding=new Padding(6,6,6,6);
+        ExtraMenu(menu);
         menu.Closed+=delegate{if(IsHandleCreated&&!Disposing)BeginInvoke((Action)menu.Dispose);else menu.Dispose();};
         menu.Show(this,new Point(edge,bar));
     }
@@ -126,6 +127,7 @@ partial class Calc {
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){
             using(var p=new Pen(Color.FromArgb(78,78,94)))e.Graphics.DrawRectangle(p,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);
         }
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){e.ArrowColor=accent;base.OnRenderArrow(e);}
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=e.Item.Selected?accent:Color.WhiteSmoke;base.OnRenderItemText(e);}
     }
     void Execute(int id){

@@ -15,8 +15,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("Calc 991 Desktop")]
 [assembly:AssemblyDescription("Offline scientific calculator")]
 [assembly:AssemblyProduct("Calc 991 Desktop")]
-[assembly:AssemblyVersion("2.1.0.0")]
-[assembly:AssemblyFileVersion("2.1.0.0")]
+[assembly:AssemblyVersion("2.2.0.0")]
+[assembly:AssemblyFileVersion("2.2.0.0")]
 partial class Calc : Form {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [STAThread] static void Main(){
@@ -171,8 +171,8 @@ partial class Calc : Form {
    return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Calc991Desktop","window-height.txt");
  }
  protected override void OnFormClosed(FormClosedEventArgs e){
-   ready=false;
-   try{string p=PreferenceFile();Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,Round(compact?normalDip:heightDip).ToString());}
+   ready=false;EndIntegration();
+   if(!restoring)try{string p=PreferenceFile();Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,Round(compact?normalDip:heightDip).ToString());}
    catch(IOException){}catch(UnauthorizedAccessException){}
    base.OnFormClosed(e);
  }
@@ -187,6 +187,7 @@ partial class Calc : Form {
    // Keep Windows resize and snap support while painting the caption ourselves.
    if(msg.Msg==0x83&&FormBorderStyle==FormBorderStyle.None){msg.Result=IntPtr.Zero;return;}
    if(!ready){base.WndProc(ref msg);return;}
+   if(msg.Msg==0x312&&msg.WParam.ToInt32()==ShowApp){ToggleVisibility();return;}
    if(FrameHit(ref msg))return;
    int code=msg.Msg;
    if((code==WM_SYSCOMMAND&&((long)msg.WParam&0xfff0)==0xf030)||
@@ -257,5 +258,6 @@ partial class Calc : Form {
  Load+=delegate{LoadPlacement();};
  SetupFrame();
  StartPad();
+ Shown+=delegate{InitializeIntegration();};
  }
 }

@@ -35,14 +35,17 @@ internal sealed partial class NativePad {
         return second&&i>=61&&i<106;
     }
     Bitmap Compose(int w,int h,string[] a,int offset,bool second,bool pocket,bool demo){
+        int extra=demo?13:18;
+        Color[] colors=a.Length>=extra+8?a.Skip(extra).Take(7).Select(C).ToArray():null;
         return Finish.Draw(w,h,boxes,second,pocket,demo,state[4],I(a[offset])==0?Finish.Lcd:C(a[offset+1]),
-            I(a[offset]),I(a[offset+3]),a[offset+4]=="1",a[offset+5]=="1",I(a[offset+6]));
+            I(a[offset]),I(a[offset+3]),a[offset+4]=="1",a[offset+5]=="1",I(a[offset+6]),colors,colors==null?0:I(a[extra+7]));
     }
     void Sample(Graphics g,RectangleF r,string[] a){
         int width=Math.Max(1,Px(r.Width));
-        if(sampleId!=a[6]||sample==null||(!resizing&&sample.Width!=width)){
+        string key=String.Join("|",a.Skip(6));
+        if(sampleId!=key||sample==null||(!resizing&&sample.Width!=width)){
             if(sample!=null)sample.Dispose();
-            sample=Compose(width,Px(r.Height),a,6,false,false,true);sampleId=a[6];
+            sample=Compose(width,Px(r.Height),a,6,false,false,true);sampleId=key;
         }
         if(resizing)g.DrawImage(sample,r);
         else{
@@ -55,7 +58,7 @@ internal sealed partial class NativePad {
     }
     void Keypad(Graphics g){
         bool second=state[1]=="1",pocket=state[2]=="1";
-        string id=String.Join("|",state.Take(7).Concat(new[]{state[9]}).Where((t,i)=>i!=3));
+        string id=String.Join("|",state.Take(7).Concat(new[]{state[9]}).Concat(state.Skip(18)).Where((t,i)=>i!=3));
         int w=Math.Max(1,Math.Min(1300,Width)),h=w==Width?Height:Math.Max(1,(int)(w*2094/1080f));
         if(surface==null||id!=signature||(!resizing&&(surface.Width!=w||surface.Height!=h))){
             if(surface!=null)surface.Dispose();

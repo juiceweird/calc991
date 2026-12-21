@@ -146,8 +146,12 @@ internal static class Finish {
         Func<int,int> f=n=>{float k=(n+hue/30f)%12;return (int)Math.Round(255*(l-s*Math.Min(l,1-l)*Math.Max(-1,Math.Min(Math.Min(k-3,9-k),1))));};
         return Color.FromArgb(f(0),f(8),f(4));
     }
+    static Color Contrast(Color c){
+        Func<float,double> linear=v=>v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);
+        return .2126*linear(c.R/255f)+.7152*linear(c.G/255f)+.0722*linear(c.B/255f)>.18?Ink:White;
+    }
     internal static Bitmap Draw(int w,int h,Rectangle[] boxes,bool second,bool pocket,bool demo,string angle,Color lcd,
-                                int theme=0,int hue=0,bool light=false,bool gradient=false,int level=0){
+                                int theme=0,int hue=0,bool light=false,bool gradient=false,int level=0,Color[] custom=null,int finish=0){
         bool plain=theme==0;
         Color top=plain?Rgb(0x252930):Tone(hue,light?22:gradient?70:40,level);
         Color bottom=plain?Rgb(0x101217):gradient?Tone(hue,50,6):Blend(top,Color.Black,.05f);
@@ -158,6 +162,9 @@ internal static class Finish {
         using(var g=Graphics.FromImage(image)){
             // Carbon, brushed metal, satin and gloss share the original palettes.
             int material=plain?0:gradient?3:light?2:theme%3==1?1:theme%3==2?3:0;
+            if(custom!=null){
+                top=custom[0];bottom=Blend(top,Color.Black,.14f);fn=custom[1];num=custom[2];material=finish;
+            }
             Case(g,w,h,top,bottom,material,theme);
             g.ScaleTransform(w/1080f,h/2094f);
             g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -180,13 +187,17 @@ internal static class Finish {
                 Rectangle r=boxes[i];if(pocket)r.Y+=682;
                 Tool(g,i,r,angle);
             }
-            if(!second&&!pocket)Pad(g,fn,light);
+            if(!second&&!pocket)Pad(g,fn,custom==null?light:Contrast(fn)==Ink);
             for(int i=second?61:pocket?26:0;i<(second?106:46);i++){
                 int k=second?i-61:i;
                 var cap=Cap(boxes[i],i);
                 bool big=second?k>=29&&i!=105:k>=26,erase=second?k==30||k==31:k==29||k==30;
                 Color c=k==0?Rgb(0xffc332):k==1?Rgb(0x7868b3):erase?Rgb(0xf49451):big?num:fn;
                 Color label=k==0||erase?Ink:k==1?White:letters;
+                if(custom!=null){
+                    if(k==0||k==1||erase)c=custom[erase?5:k+3];
+                    label=Contrast(c);
+                }
                 KeySurface(g,cap,big?24:21,c,erase||k==0||light,material);
                 if(i==105)continue;
                 if(k>=(second?5:4))Legend(g,k,cap,second,light);
@@ -451,7 +462,8 @@ internal static class Finish {
         float width=r.Width-19;
         if((!alt&&k==29)||(alt&&k==30)){
             Polygon(g,c,x-34,y,x-16,y-23,x+30,y-23,x+30,y+23,x-16,y+23);
-            Line(g,Rgb(0xfa9955),5,x-7,y-10,x+13,y+10);Line(g,Rgb(0xfa9955),5,x-7,y+10,x+13,y-10);
+            Color mark=c==Ink?Rgb(0xfa9955):Ink;
+            Line(g,mark,5,x-7,y-10,x+13,y+10);Line(g,mark,5,x-7,y+10,x+13,y-10);
             return;
         }
         if(alt){

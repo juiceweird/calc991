@@ -77,6 +77,15 @@ internal sealed partial class NativePad {
         }
         float radius=round?18:seg?8:category?13:9;
         var fg=tab?(chosen?Lilac:Muted):chosen||bg=="#2cc798"||bg=="#ffb229"?C("#1b102c"):PanelInk;
+        if(cls.Contains("swatch")){
+            var color=C(bg);
+            Fill(g,r,C("#313541"),9);
+            var chip=new RectangleF(r.X+10,r.Y+12,28,28);
+            Fill(g,chip,color,8);Finish.Edge(g,chip,8,1,Color.FromArgb(90,Color.White));
+            TextAt(g,title,new RectangleF(r.X+48,r.Y,r.Width-52,r.Height),14,PanelInk,false,Strong);
+            if(over)Finish.Edge(g,r,9,1,Lilac);
+            return;
+        }
         if(tab){
             if(over)Fill(g,r,Color.FromArgb(down?36:15,Lilac),8);
             if(chosen)Fill(g,new RectangleF(r.Left+8,r.Bottom-2.5f,r.Width-16,2.5f),Lilac,1.25f);

@@ -6,6 +6,7 @@ function col(h,s,l){
 }
 function rgb(s){return s.startsWith('hsl')?col(...s.match(/\d+/g).map(Number)):s}
 function theme(i){
+ if(i===customIndex&&design)return customTheme(design)
  let t=themes[i],u=scheme(i)
  return [i,rgb(i?t[6]:'#d9e8e5'),rgb(i?t[7]:'#182526'),u?.h??0,+!!u?.pale,+!!u?.gradient,u?.L??0]
 }
@@ -22,6 +23,14 @@ function mathBox(q,x,y,f,paint){
   return [w,f*1.23]
  }
  let sizes=parts.map(a=>mathBox(a,0,0,f,false))
+ if(q.has('mathParen')&&parts.length===3){
+  let [w,h]=sizes[1],height=Math.max(f*1.22,h+f*.13),width=Math.min(f*.74,f*.36+height*.075)
+  if(paint){
+   for(let j of [0,2])emit('paren',x+(j?w+width:0),y,width,height,j?')':'(',parts[j].dataset.pos??-1,parts[j].has('matched')?'match':'')
+   mathBox(parts[1],x+width,y+(height-h)/2,f,true)
+  }
+  return [w+2*width,height]
+ }
  let w=frac?Math.max(...sizes.map(a=>a[0]))+5:sizes.reduce((a,b)=>a+b[0],0)+(rad?f*.73:0)
  let h=frac?sizes.reduce((a,b)=>a+b[1],3):Math.max(...sizes.map(a=>a[1]))+(rad?3:up||down?f*.72:0)
  if(paint){
@@ -43,6 +52,7 @@ function panelItem(q,x,y,w){
   emit(type,k,x,y,w,h,t,sub,img,size,bg,cls)
   return h+5
  }
+ if(q.parent?.has('gtop')&&tag==='span')return 40
  if(tag==='button'){
   nodes.set(k,q)
   for(const [parent,role] of [['tools','toolsChild'],['gbottom','bottomChild'],['skinActions','skinChoice'],['seg','segChild']]){
@@ -95,7 +105,17 @@ function panelItem(q,x,y,w){
  if(has('constRow')){panelItem(a[0],x,y,w-50);panelItem(a[1],x+w-46,y,46);return 50}
  if(id==='live')return box('feed',190)
  if(id==='inkPad')return box('ink',155)
- if(id==='skinSample'){emit('sample',k,63,y+6,274,531,...theme(skin));return 556}
+ if(id==='skinSample'){emit('sample',k,75,y+5,250,485,...theme(skin),...(skin===customIndex?design:[]));return 505}
+ if(id==='fxResult'){
+  let [amount,rate]=text.split('\n')
+  emit('fxCard',k,x,y+6,w,101,amount,rate||'')
+  return 117
+ }
+ if(id==='designButtons'){
+  emit('sample',k,x,y+9,201,390,...customTheme(draft),...draft)
+  a.forEach((b,i)=>{nodes.set(b.key,b);emit('button',b.key,x+211,y+9+i*56,w-211,52,b.textContent,'','',14,draft[i],'swatch')})
+  return 410
+ }
  if(has('cvKeys')){
   a.forEach((cell,j)=>{
    let [u,v,m,n,img]=art.convert[j];nodes.set(cell.key,cell)
@@ -147,10 +167,12 @@ function panelItem(q,x,y,w){
  return v-y
 }
 function graphLayout(){
- emit('chart')
- for(let c of el('plot').g.cmd)emit(...c)
+ let drawing=el('plot').g.cmd
+ emit('chart',+(drawing!==lastDrawing),plotControls.tab===1?434:plotControls.tab===2?457:665)
+ if(drawing!==lastDrawing){for(let c of drawing)emit(...c);lastDrawing=drawing}
  emit('chartEnd')
  panelItem($('.gtop'),5,6,390)
+ emit('plotTabs',plotControls.tab)
  let v=56
  for(let b of $('.gforms').children){if(b.has('grow'))emit('graphrow',b.key,0,v-1,400,46,b.children[1].a.style.slice(11,18));v+=panelItem(b,5,v,b.has('grow')?390:135)}
  let y=v-43
@@ -158,7 +180,8 @@ function graphLayout(){
  panelItem($('.gbottom'),5,725,390)
  let p=$('.gpanel')
  if(p.children.length){let start=outbox.length,h=panelItem(p,14,0,372);emit('pane',Math.max(62,705-h));outbox.splice(start,0,outbox.pop());emit('endpane')}
- if(el('trace').textContent)emit('text',0,10,689,380,26,el('trace').textContent,'','',14,'#ffe78a')
+ if(plotControls.tab)emit('plotDock',plotControls.tab,...Object.values(plotControls.vars))
+ if(el('trace').textContent)emit('text',0,10,plotControls.tab?460:689,380,26,el('trace').textContent,'','',14,'#ffe78a')
 }
 
 function syncSettings(batch=''){
@@ -190,8 +213,12 @@ function enterTools(expression,start,end,complete,modifier,flip,historyIndex,bat
 function layoutWindow(){
  nodes.clear()
  let f=14.63*(cfg.size||1)
- emit('state',+second,+pocket,mode==='shift'?1:mode==='alpha'?2:0,cfg.angle,cfg.format,cfg.digits,f,cfg.font,...theme(cfg.theme),E.value,done?1:0)
- if(prettyNode.has('structured'))mathBox(prettyNode,0,0,f,true)
+ emit('state',+second,+pocket,mode==='shift'?1:mode==='alpha'?2:0,cfg.angle,cfg.format,cfg.digits,f,cfg.font,...theme(cfg.theme),E.value,done?1:0,...(cfg.theme===customIndex?design:[]))
+ if(prettyNode.has('structured')){
+  let limit=pocket?305:done?86:111
+  let height=mathBox(prettyNode,0,0,f,false)[1]
+  mathBox(prettyNode,0,0,Math.max(6,f*Math.min(1,limit/height)),true)
+ }
  else emit('raw',E.value,done?-1:E.selectionStart,E.selectionEnd,f)
  let stack=R.querySelector('.stack'),d=R.querySelector('.decimal')
  emit('answer',stack?'':R.textContent,stack?.children[0]?.textContent,stack?.children[1]?.textContent,d?.textContent,f)

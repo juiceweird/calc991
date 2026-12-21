@@ -28,7 +28,7 @@ palette=function(){
    el('skinList').innerHTML=themes.map(([n],i)=>btn(n,()=>go(i-skin),i===skin?'selected':'')).join('')
  }
  function apply(){cfg.theme=skin;build();closePage()}
- openPanel('full skins','Calculator skin<small id="skinNum"></small>','<div class="tabs" id="skinList"></div><div id="skinSample"></div><div class="skinActions">'+btn('◀',()=>go(-1))+btn('✓　　 Select',apply,'primary')+btn('⚄ Random',()=>go(Math.floor(Math.random()*themes.length)-skin))+btn('▶',()=>go(1))+'</div>',closePage)
+ openPanel('full skins','Calculator skin<small id="skinNum"></small>','<div class="tabs" id="skinList"></div><div id="skinSample"></div><div class="skinActions">'+btn('◀',()=>go(-1))+btn('✓　　 Select',apply,'primary')+btn('⚄ Random',()=>go(Math.floor(Math.random()*themes.length)-skin))+btn('▶',()=>go(1))+'</div>'+btn('Customize skin',customEditor,'customize'),closePage)
  V.skin=go;V.apply=apply;preview()
 }
 function button(k){
@@ -57,6 +57,8 @@ function keyboard(k,shift=false){
 function cursor(n){done=false;E.setSelectionRange(n,n+(E.value[n]==='□'?1:0));renderEdit()}
 function handle(action,...args){
  let [k,t,a,b]=args,x=nodes.get(k)
+ if(action==='rates')acceptRates(k,t)
+ if(action==='setColor'&&draft&&k>=0&&k<7&&/^#[0-9a-f]{6}$/i.test(t))draft[k]=t
  if(action==='desktop')desktopAction(k)
  if(action==='btn')button(k)
  if(action==='key')keyboard(k,t)
@@ -66,7 +68,7 @@ function handle(action,...args){
  if(action==='cursor')cursor(k)
  if(action==='selectall'){done=false;E.select();renderEdit()}
  if(action==='copy')copy(done?fmt(value):E.value.substring(E.selectionStart,E.selectionEnd)||E.value)
- if(action==='field'&&x){x.value=t;x.setSelectionRange(a,b);x.oninput?.({target:x});x.onchange?.({target:x})}
+ if(action==='field'&&x){x.value=t;x.setSelectionRange(a,b);if(x.dataset.eq!=null)x.focus();x.oninput?.({target:x});x.onchange?.({target:x})}
  if(action==='focus'&&x){x.focus();x.setSelectionRange(t,a)}
  if(action==='return'&&x){if(x.onkeydown)x.onkeydown({key:'Enter',preventDefault(){}});else S.querySelector('.primary')?.click()}
  if(action==='skin')V.skin(k)
@@ -76,6 +78,7 @@ function handle(action,...args){
  if(action==='job')jobDone(k,t)
  if(action==='zone')showOut(k)
  if(action==='zones')zones(k,t)
+ if(action==='plotControl')plotControls?.action(...args)
  if(action==='graph'){let c=el('plot');c?.['on'+k]?.({offsetX:t,offsetY:a,clientX:t,clientY:a,deltaY:b,preventDefault(){}})}
 }
 function dispatch(...args){

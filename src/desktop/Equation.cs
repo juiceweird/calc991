@@ -6,6 +6,18 @@ using System.Linq;
 using System.Windows.Forms;
 
 internal sealed partial class NativePad {
+    // Stretch the stroke along the full row while keeping the ends narrow.
+    void Parenthesis(Graphics g,float x,float y,float w,float h,bool left,Color color){
+        float outside=x+w*(left?.18f:.82f),inside=x+w*(left?.84f:.16f);
+        using(var pen=new Pen(color,Math.Max(.9f,w*.151f))){
+            pen.StartCap=pen.EndCap=LineCap.Round;
+            using(var line=new GraphicsPath()){
+                line.AddBezier(inside,y+h*.04f,outside,y+h*.16f,outside,y+h*.35f,outside,y+h*.5f);
+                line.AddBezier(outside,y+h*.5f,outside,y+h*.65f,outside,y+h*.84f,inside,y+h*.96f);
+                g.DrawPath(pen,line);
+            }
+        }
+    }
     bool mathReady;
     void LoadMath(){
         if(mathReady)return;
@@ -22,6 +34,7 @@ internal sealed partial class NativePad {
         for(int i=start+1;i<items.Length;i++){
             var a=items[i];if(a[0]=="endpaper")break;
             float px=x+scale*N(a[1]),py=y+scale*N(a[2]);
+            if(a[0]=="bracket")Parenthesis(g,px,py,scale*N(a[3]),scale*N(a[4]),a[5]=="(",ink);
             if(a[0]=="rule")Rule(g,ink,Math.Max(.85f,scale*.055f),px,py,x+scale*N(a[3]),y+scale*N(a[4]));
             if(a[0]=="word"){
                 float f=scale*N(a[4]);

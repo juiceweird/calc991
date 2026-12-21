@@ -67,6 +67,10 @@ function notation(source){
   for(let b of parts){ops.push(...at(b,x,0));x+=b.w+gap}
   return {w:x-gap,a:Math.max(...parts.map(p=>p.a)),d:Math.max(...parts.map(p=>p.d)),ops}
  }
+ function fence(b,s){
+  let a=b.a+.065*s,d=b.d+.065*s,w=Math.min(.76*s,.34*s+.078*(a+d))
+  return {w:b.w+2*w,a,d,ops:[['bracket',0,-a,w,a+d,'('],...at(b,w,0),['bracket',b.w+w,-a,w,a+d,')']]}
+ }
  function unwrap(n){
   while(n&&n.isParenthesisNode)n=n.content
   return n
@@ -76,7 +80,10 @@ function notation(source){
   let child=(x,k=1)=>compose(x,Math.max(.48,s*k),depth+1)
   if(n.isConstantNode)return label(String(n.value),s)
   if(n.isSymbolNode)return label(n.name==='pi'?'π':n.name,s)
-  if(n.isParenthesisNode)return row([label('(',s),child(n.content),label(')',s)],.02)
+  if(n.isParenthesisNode){
+   if(n.content.op==='/'&&n.content.args.every(a=>a.isParenthesisNode))return child(n.content)
+   return fence(child(n.content),s)
+  }
   if(n.isArrayNode){
    let rows=n.items.every(k=>k.isArrayNode)?n.items.map(k=>k.items):[n.items]
    if(!rows.length||!rows[0].length||rows.some(r=>r.length!==rows[0].length))throw Error('Incomplete matrix')
@@ -119,13 +126,13 @@ function notation(source){
     let sign={w:b.w+Math.max(lo.w,hi.w),a:1.1+hi.a,d:1.1+lo.d,ops:[...b.ops,...at(lo,b.w*.65,1.1),...at(hi,b.w, -1.1)]}
     return row([sign,child(n.args[0]),label('d',s),child(n.args[1])])
    }
-   let p=[label(n.name==='log10'?'log':n.name==='log'?(n.args.length===1?'ln':'log'):n.name,s),label('(',s)]
+   let name=label(n.name==='log10'?'log':n.name==='log'?(n.args.length===1?'ln':'log'):n.name,s),p=[]
    n.args.forEach((x,i)=>{if(i)p.push(label(',',s));p.push(child(x))})
-   return row([...p,label(')',s)],.04)
+   return row([name,fence(p.length?row(p,.04):label(' ',s),s)],.04)
   }
   throw Error('Unsupported expression')
  }
- let parts=sides(source).map(t=>compose(unwrap(t)))
+ let parts=sides(source).map(t=>compose(t.isParenthesisNode&&t.content.op==='/'&&t.content.args.every(a=>a.isParenthesisNode)?t.content:t))
  return parts.length===1?parts[0]:row([parts[0],label('='),parts[1]],.2)
 }
 let paperCache

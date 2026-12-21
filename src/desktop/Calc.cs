@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Windows.Forms;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
+
+
 using Windows.Media.Ocr;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
@@ -15,14 +15,20 @@ using System.Reflection;
 [assembly:AssemblyTitle("Calc 991 Desktop")]
 [assembly:AssemblyDescription("Offline scientific calculator")]
 [assembly:AssemblyProduct("Calc 991 Desktop")]
-[assembly:AssemblyVersion("1.3.0.0")]
-[assembly:AssemblyFileVersion("1.3.0.0")]
+[assembly:AssemblyVersion("2.3.0.0")]
+[assembly:AssemblyFileVersion("2.3.0.0")]
 partial class Calc : Form {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [STAThread] static void Main(){
  try{if(!SetProcessDpiAwarenessContext(new IntPtr(-4)))SetProcessDPIAware();}
  catch(EntryPointNotFoundException){SetProcessDPIAware();}
- Application.EnableVisualStyles();Application.Run(new Calc());}
+ Application.EnableVisualStyles();
+ var window=new Calc();
+ Application.Run(window);
+ // Let Windows dispose the UI before launching the update helper.
+ if(window.finishUpdate)Updates.Finish();
+ }
+ bool finishUpdate;
 
  static System.Threading.Tasks.Task<T> ReadOperation<T>(Windows.Foundation.IAsyncOperation<T> operation){
  var tcs=new System.Threading.Tasks.TaskCompletionSource<T>();
@@ -60,10 +66,10 @@ partial class Calc : Form {
  }
  var result=await ReadOperation(engine.RecognizeAsync(strokes,InkRecognitionTarget.All));
  var pieces=new List<string>();
- foreach(var item in result){var candidates=item.GetTextCandidates();if(candidates.Count>0)pieces.Add(candidates[0]);}
+ for(int i=0;i<result.Count;i++){var candidates=result[i].GetTextCandidates();if(candidates.Count>0)pieces.Add(candidates[0]);}
  return String.Join("",pieces);
  }
-// Size is specified for the client area. Windows owns the title bar and frame.
+// Size is specified for the keypad, excluding the resize margin and caption.
  // Android capture: columns 0..1079, rows 270..2363. Excludes system and advertising space.
  const double Aspect=1080.0/2094.0;
  const int DefaultHeight=875;
@@ -94,12 +100,12 @@ partial class Calc : Form {
    try{return Math.Max(96,(int)GetDpiForWindow(Handle));}
    catch(EntryPointNotFoundException){using(Graphics g=CreateGraphics())return Round(g.DpiY);}
  }
- Size Trim(){return new Size(Math.Max(0,Width-ClientSize.Width),Math.Max(0,Height-ClientSize.Height));}
+ Size Trim(){return new Size(Math.Max(0,Width-ClientSize.Width+Padding.Horizontal),Math.Max(0,Height-ClientSize.Height+Padding.Vertical));}
  static int Usable(Rectangle area,Size frame){
    return Math.Max(1,Math.Min(area.Height-frame.Height,(int)((area.Width-frame.Width)/Aspect)));
  }
- static Size RatioSize(double h,Rectangle area,Size frame,int d){
-   int max=Usable(area,frame),min=Math.Min(max,Round(568*d/96.0));
+ Size RatioSize(double h,Rectangle area,Size frame,int d){
+   int max=Usable(area,frame),min=Math.Min(max,Round((compact?470:568)*d/96.0));
    int height=Limit(Round(h),min,max);
    return new Size(Round(height*Aspect)+frame.Width,height+frame.Height);
  }
@@ -107,7 +113,7 @@ partial class Calc : Form {
    return new Rectangle(Limit(box.X,area.Left,area.Right-box.Width),Limit(box.Y,area.Top,area.Bottom-box.Height),box.Width,box.Height);
  }
  // Anchor the opposite corner. When one edge is dragged, center the perpendicular pair.
- static Rectangle DragRect(Rectangle start,Rectangle raw,int edge,Rectangle area,Size frame,int d){
+ Rectangle DragRect(Rectangle start,Rectangle raw,int edge,Rectangle area,Size frame,int d){
    bool left=edge==1||edge==4||edge==7, top=edge==3||edge==4||edge==5;
    int w=raw.Width-frame.Width,h=raw.Height-frame.Height;
    bool horizontal=edge==1||edge==2, vertical=edge==3||edge==6;
@@ -121,6 +127,7 @@ partial class Calc : Form {
    if(!ready||internalMove||WindowState!=FormWindowState.Normal||IsDisposed)return;
    Rectangle work=screen.WorkingArea;
    int scale=CurrentDpi();
+   if(scale!=dpi||bar!=Round((compact?26:32)*scale/96.0))FrameDpi(scale);
    Size trim=Trim();
    Size sz=RatioSize(fitMode?Usable(work,trim):heightDip*scale/96,work,trim,scale);
    Rectangle box=new Rectangle(hint.Location,sz);
@@ -151,7 +158,7 @@ partial class Calc : Form {
    }else{
      fitMode=false;
      int d=CurrentDpi();
-     int target=cmd=="reset"?Round(DefaultHeight*d/96.0):Round(ClientSize.Height*(cmd=="larger"?1.1:1/1.1));
+     int target=cmd=="reset"?Round(DefaultHeight*d/96.0):Round((ClientSize.Height-Padding.Vertical)*(cmd=="larger"?1.1:1/1.1));
      heightDip=cmd=="reset"?DefaultHeight:(RatioSize(target,s.WorkingArea,Trim(),d).Height-Trim().Height)*96.0/d;
    }
    ResizeOn(s,Bounds,true);
@@ -170,10 +177,11 @@ partial class Calc : Form {
    return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Calc991Desktop","window-height.txt");
  }
  protected override void OnFormClosed(FormClosedEventArgs e){
-   ready=false;
-   try{string p=PreferenceFile();Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,Round(heightDip).ToString());}
+   ready=false;EndIntegration();
+   if(!restoring)try{string p=PreferenceFile();Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,Round(compact?normalDip:heightDip).ToString());}
    catch(IOException){}catch(UnauthorizedAccessException){}
    base.OnFormClosed(e);
+   finishUpdate=!restoring&&e.CloseReason==CloseReason.UserClosing&&AutoInstall;
  }
  protected override void OnLocationChanged(EventArgs e){
    base.OnLocationChanged(e);
@@ -183,7 +191,11 @@ partial class Calc : Form {
    }
  }
  protected override void WndProc(ref Message msg){
+   // Keep Windows resize and snap support while painting the caption ourselves.
+   if(msg.Msg==0x83&&FormBorderStyle==FormBorderStyle.None){msg.Result=IntPtr.Zero;return;}
    if(!ready){base.WndProc(ref msg);return;}
+   if(msg.Msg==0x312&&msg.WParam.ToInt32()==ShowApp){ToggleVisibility();return;}
+   if(FrameHit(ref msg))return;
    int code=msg.Msg;
    if((code==WM_SYSCOMMAND&&((long)msg.WParam&0xfff0)==0xf030)||
      (code==WM_NCLBUTTONDBLCLK&&msg.WParam.ToInt64()==2)){
@@ -226,7 +238,7 @@ partial class Calc : Form {
    base.WndProc(ref msg);
    if(code==WM_EXITSIZEMOVE){
      dragging=false;
-     if(dragSized)heightDip=ClientSize.Height*96.0/CurrentDpi();
+     if(dragSized)heightDip=(ClientSize.Height-Padding.Vertical)*96.0/CurrentDpi();
      ResizeOn(Screen.FromHandle(Handle),Bounds,false);
    }
    if(code==WM_DISPLAYCHANGE||code==WM_SETTINGCHANGE)QueueFit();
@@ -240,7 +252,7 @@ partial class Calc : Form {
     });
    }
    if(code==5&&!internalMove&&!dragging&&msg.WParam.ToInt64()==0&&ClientSize.Height>100&&
-     Math.Abs(ClientSize.Width-ClientSize.Height*Aspect)>1)QueueFit();
+     Math.Abs(ClientSize.Width-Padding.Horizontal-(ClientSize.Height-Padding.Vertical)*Aspect)>1)QueueFit();
  }
 
  Calc(){
@@ -251,63 +263,8 @@ partial class Calc : Form {
  ClientSize=new Size(Round(700*Aspect),700);
  Location=new Point(home.Left+(home.Width-Width)/2,home.Top+(home.Height-Height)/2);
  Load+=delegate{LoadPlacement();};
- BackColor=Color.FromArgb(22,25,28);
+ SetupFrame();
  StartPad();
- }
- public async void OpenFull(bool pin=false){
- if(pad.Loading||view!=null)return;
- pad.Loading=true;
- pad.Invalidate();
- view=new WebView2();
- view.Dock=DockStyle.Fill;
- Controls.Add(view);view.SendToBack();
- try{
- var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Calc991Desktop","Browser"));
- if(IsDisposed)return;
- await view.EnsureCoreWebView2Async(env);
- if(IsDisposed)return;
- var core=view.CoreWebView2;
- core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsStatusBarEnabled=false;core.Settings.IsZoomControlEnabled=false;core.Settings.IsPinchZoomEnabled=false;
- string uri=new Uri(Path.Combine(Application.StartupPath,"Calculator.html")).AbsoluteUri;
- core.NavigationStarting+=(s,e)=>{if(e.Uri!=uri)e.Cancel=true;};
- core.NewWindowRequested+=(s,e)=>e.Handled=true;
- core.WebMessageReceived+=async (s,e)=>{
- if(e.Source!=uri||view==null||view.CoreWebView2!=core)return;
- string msg=e.TryGetWebMessageAsString();
- if(msg==null||msg.Length>10000000)return;
- if(msg.StartsWith("state:")){ReceiveState(msg.Substring(6));return;}
- if(msg=="native"){BeginInvoke((MethodInvoker)LeaveWeb);return;}
- if(msg=="larger"||msg=="smaller"||msg=="reset"||msg=="fit"){SizeCommand(msg);return;}
- if(msg.StartsWith("frame:")||msg.StartsWith("ink:")){
- try{
- string reply=msg.StartsWith("frame:")?await ReadImage(Convert.FromBase64String(msg.Substring(6))):await ReadInk(msg.Substring(4));
- core.PostWebMessageAsString(reply);
- }catch(Exception ex){core.PostWebMessageAsString("ERROR "+ex.Message);}
- return;
- }
- if(msg!="scan")return;
- using(var dlg=new OpenFileDialog{Filter="Image|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff"}){
- if(dlg.ShowDialog(this)!=DialogResult.OK)return;
- try{
- var ocr=OcrEngine.TryCreateFromUserProfileLanguages();if(ocr==null)throw new Exception("Install a Windows OCR language pack.");
- var file=await ReadOperation(StorageFile.GetFileFromPathAsync(dlg.FileName));
- using(var stream=await ReadOperation(file.OpenReadAsync())){
- var dec=await ReadOperation(BitmapDecoder.CreateAsync(stream));
- if(dec.PixelWidth>OcrEngine.MaxImageDimension||dec.PixelHeight>OcrEngine.MaxImageDimension)throw new Exception("Crop the image to the expression and try again.");
- using(var img=await ReadOperation(dec.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied))){
- var result=await ReadOperation(ocr.RecognizeAsync(img));core.PostWebMessageAsString(result.Text);
- }}
- }catch(Exception ex){MessageBox.Show(this,ex.Message,"Image recognition");}
- }};
- core.NavigationCompleted+=async (sender,args)=>{
-   try{
-     if(!args.IsSuccess)throw new IOException("Unable to load Calculator.html.");
-     if(pad.Loading)await InitializePage(core,pin);
-   }catch(Exception ex){StartupError(ex);}
- };
- core.Navigate(uri);
- }catch(Exception ex){StartupError(ex);}
+ Shown+=delegate{InitializeIntegration();};
  }
 }
-
-

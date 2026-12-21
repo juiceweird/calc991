@@ -158,7 +158,7 @@ menu=function(){
 }
 function features(){page('Desktop features',grid([['Calculator skins',palette],['Printed image input',scan],['User functions',customFns],['High precision',precision],['Calculation history',hist],['Notebook',notebook]].map(([t,f])=>btn(t,f)))+'<small>Independent offline desktop edition. Image input uses Windows OCR.</small>')}
 function zoomMenu(){let size=n=>{cfg.size=n?Math.max(.7,Math.min(2.2,(cfg.size||1)+n)):1;style();closePage()}
- openPanel('context zoom','Display',(window.chrome?.webview?'<h4>Window size</h4><div class="zoomControls">'+[['−','smaller'],['Reset','reset'],['+','larger'],['Fit','fit']].map(([label,cmd])=>btn(label,()=>window.chrome.webview.postMessage(cmd))).join('')+'</div>':'')+'<h4>Display font size</h4>'+[['⊖　Decrease',()=>size(-.15)],['⊕　Increase',()=>size(.15)],['↶　Reset',()=>size(0)]].map(a=>btn(...a,'item')).join('')+'<small>Want more customization?</small>'+btn('Ｔ　Font',()=>settings(2),'item')+btn('◉　Calculator skin',palette,'item')+btn('♫　Key sound',sound,'item'))
+ openPanel('context zoom','Display',(globalThis.nativeWindowSize?'<h4>Window size</h4><div class="zoomControls">'+[['−','smaller'],['Reset','reset'],['+','larger'],['Fit','fit']].map(([label,cmd])=>btn(label,()=>globalThis.nativeWindowSize(cmd))).join('')+'</div>':'')+'<h4>Display font size</h4>'+[['⊖　Decrease',()=>size(-.15)],['⊕　Increase',()=>size(.15)],['↶　Reset',()=>size(0)]].map(a=>btn(...a,'item')).join('')+'<small>Want more customization?</small>'+btn('Ｔ　Font',()=>settings(2),'item')+btn('◉　Calculator skin',palette,'item')+btn('♫　Key sound',sound,'item'))
 }
 function dots(){openPanel('context','Expression',[
  ['sigma','Calculate expression details',more],['calc','Paste',()=>{closePage();command('paste')}],['camera','Paste image',scan],['history','Copy',()=>copy(E.value)],['calc','Copy LaTeX',()=>copy(parse(norm(E.value)).toTex())],['right','Share calculation',shareResult],['sigma','Create your math function',customFns],['history','Open in Currency Converter',currency],['right','Open in Unit Converter',units]].map(([icon,label,f])=>btn(icons(icon)+label,f,'item')).join(''))}
@@ -346,9 +346,36 @@ graph=function(init){
  let safe=(fn,x)=>{try{return fn(x)}catch{return NaN}}
  openPanel('full graph','Graph','<div class="gtop">'+btn(icons('back'),closePage)+'<span>Graph1</span>'+btn('︽',()=>{expanded=!expanded;rows()})+btn(icons('gear'),settingsPanel)+btn('⋮',options)+'</div><div class="gviewport"><canvas id="plot"></canvas><div class="gforms"></div><div class="gtools">'+btn('+',()=>zoom(.8))+btn('−',()=>zoom(1.25))+btn('⌂',reset)+btn('⊕',()=>{showTrace=!showTrace;draw()})+'</div><small id="trace"></small><div class="gpanel"></div></div><div class="gbottom">'+[['sigma','Zoom',zoomPanel],['calc','Tools',toolsPanel],['history','Calc',calcPanel],['menu','Table',tablePanel]].map(([ico,name,f])=>btn(icons(ico)+name,f)).join('')+'</div>')
  let c=el('plot'),g=c.getContext('2d'),forms=$('.gforms'),pan=$('.gpanel')
- function panel(html){pan.innerHTML=html?btn('×',()=>panel(''),'gexit')+html:''}
+ const desktop=typeof buildPlotControls==='function'
+ let control=desktop?buildPlotControls(stored?.parameters,final=>refresh(final),editFunction,draw):null
+ if(desktop)plotControls=control
+ function editFunction(key,start,end){
+  if(!expanded){expanded=true;rows()}
+  let input=forms.querySelectorAll('input')[idx]
+  if(!input)return
+  let s=input.value,i=start<0?input.selectionStart:start,j=end<0?input.selectionEnd:end
+  i=Math.min(i,s.length);j=Math.min(j,s.length)
+  let after=i
+  if(key==='←'||key==='→')after=Math.max(0,Math.min(s.length,key==='←'?i-1:j+1))
+  else{
+   if(key==='⌫'){if(i===j)i=Math.max(0,i-1);key=''}
+   if(key==='Clear'){i=0;j=s.length;key=''}
+   let t=key.replace('×','*').replace('÷','/').replace('−','-').replace('π','pi').replace('√','sqrt()').replace('x²','^2').replace('xʸ','^()')
+   if(['sin','cos','tan','abs','ln','log'].includes(key))t=key+'()'
+   if(i>0&&/[0-9a-z)]$/i.test(s.slice(0,i))&&/^[A-Za-z(]/.test(t))t='*'+t
+   if(i>0&&/[a-z)]$/i.test(s.slice(0,i))&&/^[0-9]/.test(t))t='*'+t
+   let cursor=t.endsWith('()')
+   if(cursor)t=t.slice(0,-1)+s.slice(i,j)+')'
+   if(s.length+t.length-(j-i)>1000)return toast('Function too long')
+   input.value=s.slice(0,i)+t+s.slice(j)
+   after=i+t.length-(cursor?1:0)
+   eq[idx].s=input.value;clearTimeout(pending);pending=setTimeout(refresh,95)
+  }
+  input.setSelectionRange(after,after);input.focus()
+ }
+ function panel(html){if(control?.tab){control.tab=0;draw()}pan.innerHTML=html?btn('×',()=>panel(''),'gexit')+html:''}
  function info(s){panel('<div class="out">'+esc(s)+'</div>')}
- function saveGraph(){save('graphs',{kind,eq})}
+ function saveGraph(){save('graphs',{kind,eq,parameters:control?.vars})}
  function rows(){
   $('.gtop button:nth-of-type(2)').textContent=expanded?'︽':eq.length+' ︾'
   forms.innerHTML=expanded?eq.map(({s,hide},i)=>'<div class="grow">'+btn('',()=>{idx=i;rows();draw()},'dot '+(i===idx?'chosen':''))+'<b style="background:'+colors[i%colors.length]+';opacity:'+(hide?.4:1)+'"></b><span>'+(['y(x)=','r(t)=',i?'y(t)=':'x(t)=','0='][kind])+'</span><input aria-label="Function '+(i+1)+'" data-eq="'+i+'" spellcheck=false value="'+esc(s)+'">'+btn(hide?'⊘':'◉',()=>{eq[i].hide=!hide;rows();refresh()})+btn('⌫',()=>{if(kind===2||eq.length===1)eq[i].s='';else eq.splice(i,1);idx=Math.min(idx,eq.length-1);rows();refresh()})+'</div>').join('')+(eq.length<6&&kind!==2?btn('＋　Add function',()=>{eq.push({s:'',hide:false});idx=eq.length-1;rows();forms.querySelectorAll('input')[idx].focus()},'add'):''):''
@@ -359,20 +386,20 @@ graph=function(init){
    f.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();refresh();f.blur()}}
   }
  }
- function refresh(){
+ function refresh(persist=true){
   curves=[];markers=[];tangent=null;let bad=false
   eq.forEach(({s,hide},i)=>{
    if(!s.trim()||hide)return
    try{
-    if(kind===3){let part=s.split('='),node=parse(norm(part.length===2?'('+part[0]+')-('+part[1]+')':s)).compile(),scope1=scope();curves[i]=(x,y)=>{scope1.x=x;scope1.y=y;return node.evaluate(scope1)}}
-    else curves[i]=compiled(s)
+    if(kind===3){let part=s.split('='),node=parse(norm(part.length===2?'('+part[0]+')-('+part[1]+')':s)).compile(),scope1=scope(control?.vars||{});curves[i]=(x,y)=>{scope1.x=x;scope1.y=y;return node.evaluate(scope1)}}
+    else curves[i]=control?plotFunction(s,control.vars):compiled(s)
    }catch{bad=true}
   })
   el('trace').textContent=bad?'Check the function expression.':''
-  if(!bad)saveGraph();draw()
+  if(!bad&&persist)saveGraph();draw()
  }
  function draw(){
-  W=c.clientWidth;H=c.clientHeight;if(!W||!H)return
+  W=c.clientWidth;H=c.clientHeight-(control?.tab===1?231:control?.tab===2?208:0);if(!W||!H)return
   c.width=2*W;c.height=2*H;g.scale(2,2);scale=W/range
   let factor=10**Math.floor(Math.log10(range/5)),step=[1,2,5,10].find(n=>n*factor>=range/5)*factor
   let font=Math.max(11,W*.033)
@@ -394,7 +421,7 @@ graph=function(init){
    g.fillStyle='#8793a6'
    for(let pts of [[[X(0),0],[X(0)-5,12],[X(0)+5,12]],[[W,Y(0)],[W-12,Y(0)-5],[W-12,Y(0)+5]]]){g.beginPath();pts.forEach(([a,b])=>g.lineTo(a,b));g.fill()}
   }
-  let n=Math.max(750,Math.round(W*2))
+  let n=desktop&&kind===0?Math.ceil(W*(drag?1:1.6)):Math.max(750,Math.round(W*2))
   ;[...curves,tangent].forEach((f,i)=>{
    if(!f||kind===2&&i!==0)return
    let color=f===tangent?'#fff':colors[i%colors.length]
@@ -449,9 +476,9 @@ graph=function(init){
   info(['x    '+eq.map(o=>o.s).join('   '),...entries].join('\n'))}
  c.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.17:1/1.17)}
  c.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];c.setPointerCapture(e.pointerId);last=ix(e.offsetX)}
- c.onlostpointercapture=()=>drag=null
+ c.onlostpointercapture=()=>{drag=null;if(desktop)draw()}
  c.onpointermove=e=>{if(drag){cx=drag[2]-(e.clientX-drag[0])/scale;cy=drag[3]+(e.clientY-drag[1])/scale;draw()}else if(kind===0){last=ix(e.offsetX);if(showTrace)draw()}}
- let ro=new ResizeObserver(draw);ro.observe(c);cleanup=()=>{ro.disconnect();clearTimeout(pending)};rows();refresh()
+ let ro=new ResizeObserver(draw);ro.observe(c);cleanup=()=>{ro.disconnect();clearTimeout(pending);if(desktop){plotControls=null;lastDrawing=null}};rows();refresh()
 }
 
 themes[0][0]='Carbon'
@@ -657,7 +684,7 @@ function inkGuess(paths){
  return Object.entries(samples).map(([label,s])=>{let pts=sample(s.split(' ').map(x=>[+x[0],+x[1]]));return [label,Math.min(cost(pts),cost(pts.reverse()))]}).sort((a,b)=>a[1]-b[1]).slice(0,5).map(v=>v[0])
 }
 scan=function(){
- let native=window.chrome?.webview,paths=[],drawing=false,stream,stale=false
+ let native=null,paths=[],drawing=false,stream,stale=false
  function shut(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(el('cameraFeed'))el('cameraFeed').hidden=true}
  function ask(msg){if(!native)return toast('Image recognition requires Calc991.exe');native.postMessage(msg)}
  async function camera(){
@@ -829,20 +856,3 @@ function enableListScrolling(container){
  },true)
 }
 enableListScrolling(V)
-
-// Native window zoom does not change WebView zoom or the user's font setting.
-if(window.chrome?.webview){
- const resizeWindow=action=>window.chrome.webview.postMessage(action)
- document.addEventListener('keydown',e=>{
-  if(!e.ctrlKey||e.altKey||e.metaKey)return
-  const action=({'+':'larger','=':'larger','-':'smaller','0':'reset'})[e.key]
-  if(action){e.stopImmediatePropagation();e.preventDefault();resizeWindow(action)}
- },true)
- let wheelAt=0
- window.addEventListener('wheel',e=>{
-  if(!e.ctrlKey)return
-  e.preventDefault();e.stopImmediatePropagation()
-  let now=performance.now()
-  if(now-wheelAt>70){resizeWindow(e.deltaY<0?'larger':'smaller');wheelAt=now}
- },{passive:false,capture:true})
-}

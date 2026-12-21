@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
@@ -16,15 +15,13 @@ internal sealed class QuickPad : Panel {
         null,null,"(",")",null,null,
         "7","8","9",null,null,"4","5","6","×","÷","1","2","3","+","−","0",".",null,"Ans",null
     };
-    const int Joy=56, Texture=57, Signal=58;
+    const int Joy=56;
     const int LeftKey=70,RightKey=71,UpKey=72,DownKey=73,Center=74, Dots=75,Result=76;
-    static readonly Color ScreenColor=Color.FromArgb(212,228,227);
+    static readonly Color ScreenColor=Finish.Lcd;
     readonly TextBox input=new TextBox();
     readonly Rectangle[] boxes=new Rectangle[61];
-    readonly long[] offsets=new long[61];
-    readonly int[] lengths=new int[61];
-    readonly BinaryReader art;
     readonly Calc owner;
+    readonly Motion motion;
     readonly DesktopState state;
     Bitmap surface;
     Font displayFont;
@@ -45,22 +42,21 @@ internal sealed class QuickPad : Panel {
 
     public QuickPad(Calc host,DesktopState current) {
         owner=host;
-        state=current;
+        state=current;motion=new Motion(Invalidate);
         Dock=DockStyle.Fill;
         DoubleBuffered=true;
         ResizeRedraw=true;
         BackColor=Color.FromArgb(22,25,28);
-        art=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("keypad.bin"));
-        for (int i=0;i<boxes.Length;i++) {
-            boxes[i]=new Rectangle(art.ReadInt16(),art.ReadInt16(),art.ReadInt16(),art.ReadInt16());
-            lengths[i]=art.ReadInt32();
-            offsets[i]=art.BaseStream.Position;
-            art.BaseStream.Seek(lengths[i],SeekOrigin.Current);
+        using(var art=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("keypad.bin"))){
+            if(art.ReadInt32()<boxes.Length)throw new InvalidDataException("Missing keypad layout");
+            for(int i=0;i<boxes.Length;i++){
+                boxes[i]=new Rectangle(art.ReadInt16(),art.ReadInt16(),art.ReadInt16(),art.ReadInt16());
+            }
         }
         input.BorderStyle=BorderStyle.None;
         input.AutoSize=false;
         input.BackColor=ScreenColor;
-        input.ForeColor=Color.Black;
+        input.ForeColor=Finish.LcdInk;
         input.MaxLength=1000;
         input.AccessibleName="Expression";
         input.TextChanged+=delegate{if(!updating){done=flip=false;historyIndex=-1;RefreshValue();}};
@@ -69,13 +65,14 @@ internal sealed class QuickPad : Panel {
         input.KeyPress+=OnInputChar;
         input.MouseWheel+=delegate(object s,MouseEventArgs e){Zoom(e.Delta);};
         Controls.Add(input);
-        // Reuse the current bitmap during interactive resizing. Decode the
+        // Reuse the current bitmap during interactive resizing. Draw the
         // artwork once at the new resolution when the user releases the edge.
-        host.ResizeBegin+=delegate{resizing=true;};
-        host.ResizeEnd+=delegate{
-            resizing=false;
-            if(surface!=null && surface.Size!=ClientSize){ReleaseSurface();Invalidate();}
-        };
+        host.ResizeBegin+=BeginSizing;host.ResizeEnd+=EndSizing;
+    }
+    void BeginSizing(object sender,EventArgs e){owner.Activity();resizing=true;}
+    void EndSizing(object sender,EventArgs e){
+        resizing=false;owner.Activity();
+        if(surface!=null && surface.Size!=ClientSize){ReleaseSurface();Invalidate();}
     }
     public void FocusEntry(){input.Focus();}
     public void ReleaseSurface(){
@@ -83,9 +80,9 @@ internal sealed class QuickPad : Panel {
     }
     protected override void Dispose(bool disposing) {
         if(disposing){
-            ReleaseSurface();
+            motion.Dispose();ReleaseSurface();
             if(displayFont!=null)displayFont.Dispose();
-            art.Dispose();
+            owner.ResizeBegin-=BeginSizing;owner.ResizeEnd-=EndSizing;
         }
         base.Dispose(disposing);
     }
@@ -95,10 +92,10 @@ internal sealed class QuickPad : Panel {
         Font old=displayFont;
         // The Win32 edit control clips Cambria Math's large vertical metrics.
         displayFont=new Font(String.IsNullOrEmpty(state.Font)||state.Font=="Cambria Math"?"Cambria":state.Font,
-            Math.Max(8f,unit*32.72f*state.Size),FontStyle.Regular,GraphicsUnit.Pixel);
+            Math.Max(8f,unit*39.5f*state.Size),FontStyle.Regular,GraphicsUnit.Pixel);
         input.Font=displayFont;
         if(old!=null)old.Dispose();
-        input.Bounds=new Rectangle((int)Math.Round(27*unit),(int)Math.Round(48*unit),
+        input.Bounds=new Rectangle((int)Math.Round(33*unit),(int)Math.Round(58*unit),
             Math.Max(1,(int)(960*unit)),displayFont.Height+4);
     }
     protected override void OnSizeChanged(EventArgs e) {
@@ -106,60 +103,8 @@ internal sealed class QuickPad : Panel {
         if(!resizing)ReleaseSurface();
         LayoutEntry();
     }
-    static GraphicsPath RoundRect(float x,float y,float w,float h,float radius){
-        GraphicsPath p=new GraphicsPath();
-        float d=2*radius;
-        p.AddArc(x,y,d,d,180,90);p.AddArc(x+w-d,y,d,d,270,90);
-        p.AddArc(x+w-d,y+h-d,d,d,0,90);p.AddArc(x,y+h-d,d,d,90,90);
-        p.CloseFigure();
-        return p;
-    }
-    Rectangle Pixels(Rectangle r){
-        return Rectangle.FromLTRB((int)Math.Round(r.Left*Width/1080.0),(int)Math.Round(r.Top*Height/2094.0),
-            (int)Math.Round(r.Right*Width/1080.0),(int)Math.Round(r.Bottom*Height/2094.0));
-    }
-    Bitmap Decode(int index) {
-        art.BaseStream.Position=offsets[index];
-        using(var stream=new MemoryStream(art.ReadBytes(lengths[index])))
-        using(var image=Image.FromStream(stream))return new Bitmap(image);
-    }
-    void PaintTile(Graphics g,int i) {
-        using(var tile=Decode(i))g.DrawImage(tile,Pixels(boxes[i]));
-    }
     void CacheSurface(){
-        // Keep one window-sized bitmap, not a full-size decoded copy per key.
-        surface=new Bitmap(Width,Height,PixelFormat.Format32bppPArgb);
-        using(Graphics g=Graphics.FromImage(surface)){
-            g.InterpolationMode=InterpolationMode.HighQualityBilinear;
-            g.PixelOffsetMode=PixelOffsetMode.Half;
-            g.Clear(BackColor);
-            using(var texture=Decode(Texture))
-            using(var brush=new TextureBrush(texture)){
-                brush.ScaleTransform(Width/1080f,Height/2094f);
-                g.FillRectangle(brush,0,0,Width,Height);
-            }
-            for(int i=0;i<=Joy;i++) PaintTile(g,i);
-            PaintTile(g,Signal);
-            g.ScaleTransform(Width/1080f,Height/2094f);
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var rect=RoundRect(15,43,1050,478,20))
-            using(var fill=new SolidBrush(ScreenColor))g.FillPath(fill,rect);
-            if(!state.Fraction||state.Digits!=11){
-                using(var bg=new SolidBrush(BackColor))
-                using(var font=new Font("Segoe UI",24,GraphicsUnit.Pixel)){
-                    g.FillRectangle(bg,205,0,350,42);
-                    g.DrawString("NORM-"+state.Digits+"   MATH   "+(state.Fraction?"FRAC":"DEC"),font,Brushes.LightGray,207,3);
-                }
-            }
-            if(state.Angle!="DEG"){
-                using(var face=RoundRect(960,536,105,77,35))
-                using(var brush=new SolidBrush(Color.FromArgb(40,42,44)))
-                using(var f=new Font("Segoe UI",33,GraphicsUnit.Pixel)){
-                    g.FillPath(brush,face);
-                    g.DrawString(state.Angle.Substring(0,3),f,Brushes.White,971,552);
-                }
-            }
-        }
+        surface=Finish.Draw(Width,Height,boxes,false,false,false,state.Angle,ScreenColor);
     }
     int Hit(int px,int py) {
         int x=(int)(px*1080.0/Width),y=(int)(py*2094.0/Height);
@@ -175,33 +120,6 @@ internal sealed class QuickPad : Panel {
         for(int i=0;i<Joy;i++)if(i!=53&&boxes[i].Contains(x,y))return i;
         return -1;
     }
-    void Shade(Graphics g,int k,bool down) {
-        if(k<0||k>Center)return;
-        using(var brush=new SolidBrush(Color.FromArgb(down?112:51,k==Center?Color.White:Color.Black))){
-            if(k==Center){g.FillEllipse(brush,511.5f,736,57,57);return;}
-            if(k>=LeftKey){
-                var a=new PointF(369,640);var b=new PointF(711,640);
-                var c=new PointF(711,889);var d=new PointF(369,889);
-                var center=new PointF(540,764.5f);
-                var save=g.Save();
-                using(var boundary=RoundRect(369,640,342,249,77))
-                using(var hole=new GraphicsPath()){
-                    hole.AddEllipse(511.5f,736,57,57);
-                    g.SetClip(boundary);
-                    g.SetClip(hole,CombineMode.Exclude);
-                    g.FillPolygon(brush,new[]{center,k==LeftKey?a:k==RightKey?b:k==UpKey?a:d,
-                        k==LeftKey?d:k==RightKey?c:k==UpKey?b:c});
-                }
-                g.Restore(save);
-                return;
-            }
-            Rectangle r=boxes[k];
-            bool toolbar=k>=46,num=k>=26;
-            int inset=toolbar?5:13,top=toolbar?9:k<4?11:num?52:49;
-            using(var shape=RoundRect(r.X+inset,r.Y+top,r.Width-2*inset,toolbar?76:num?117:101,toolbar?34:21))
-                g.FillPath(brush,shape);
-        }
-    }
     protected override void OnPaint(PaintEventArgs e){
         if(Width<2||Height<2)return;
         if(surface==null)CacheSurface();
@@ -209,15 +127,15 @@ internal sealed class QuickPad : Panel {
         Graphics g=e.Graphics;
         if(surface.Size==ClientSize)g.DrawImageUnscaled(surface,0,0);
         else g.DrawImage(surface,ClientRectangle);
-        if(mode!=0)PaintTile(g,Signal+mode);
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         var save=g.Save();
         g.ScaleTransform(Width/1080f,Height/2094f);
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        Shade(g,pressed>=0?pressed:hover,pressed>=0);
-        for(int j=0;j<3;j++){
-            g.FillEllipse(Brushes.DimGray,1019,77+j*9,5,5);
-            if(display.Length!=0)g.FillEllipse(Brushes.DimGray,53,131+j*9,5,5);
-        }
+        Finish.Status(g,mode,state.Digits,state.Fraction?"Fraction":"Auto");
+        if(pressed<0)Finish.Feedback(g,motion.Released,true,boxes,false,motion.Strength);
+        Finish.Feedback(g,pressed>=0?pressed:hover,pressed>=0,boxes,false);
+        Finish.Icon(g,19,1026,86,43,Color.FromArgb(176,Finish.LcdInk));
+        if(display.Length!=0)Finish.Icon(g,19,57,142,43,Color.FromArgb(176,Finish.LcdInk));
         g.Restore(save);
         using(var sf=new StringFormat(StringFormat.GenericTypographic)){
             sf.Alignment=StringAlignment.Far;
@@ -246,11 +164,11 @@ internal sealed class QuickPad : Panel {
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);
         if(e.Button!=MouseButtons.Left)return;
-        pressed=Hit(e.X,e.Y);Capture=true;Invalidate();Update();
+        owner.Activity();pressed=Hit(e.X,e.Y);Capture=true;Invalidate();Update();
     }
     protected override void OnMouseUp(MouseEventArgs e){
         base.OnMouseUp(e);
-        int key=pressed;pressed=-1;Capture=false;Invalidate();
+        int key=pressed;motion.Release(key);pressed=-1;Capture=false;Invalidate();
         if(key>=0&&key==Hit(e.X,e.Y))Press(key);
     }
     protected override void OnMouseCaptureChanged(EventArgs e){
@@ -339,7 +257,8 @@ internal sealed class QuickPad : Panel {
     void Evaluate(){
         if(done||input.TextLength==0)return;
         string formula=Balanced();
-        if(!QuickMath.Try(formula,state.Angle,state.Ans,out number)){
+        if(formula.Contains("^")||formula.Contains("√")||formula.Contains("sqrt(")||
+           !QuickMath.Try(formula,state.Angle,state.Ans,out number)){
             Full("@equal");return;
         }
         state.Ans=number;
@@ -350,6 +269,8 @@ internal sealed class QuickPad : Panel {
         owner.SaveState();
     }
     void OnInputKey(object sender,KeyEventArgs e){
+        owner.Activity();
+        if(owner.Shortcut(e.KeyData)){e.SuppressKeyPress=true;return;}
         Keys k=e.KeyCode;
         if(k==Keys.F9){e.SuppressKeyPress=true;Full(null);return;}
         if(e.Control){

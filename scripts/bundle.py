@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
 VENDOR = ROOT / "vendor" / "js"
-OUTPUT = ROOT / "dist" / "Calc991" / "Calculator.html"
+OUTPUT = ROOT / "dist" / "Browser" / "Calculator.html"
 
 
 def read(path: Path) -> str:
@@ -28,7 +28,7 @@ def build() -> None:
     calculator = embed(
         read(WEB / "calculator.js"), "null /* KEYPAD_ART */", read(ROOT / "assets" / "art.json")
     )
-    code = read(WEB / "core.js") + calculator + "\n" + read(WEB / "fields.js") + "\n" + read(WEB / "desktop.js") + "\n"
+    code = read(WEB / "core.js") + calculator + "\n" + read(WEB / "fields.js") + "\n"
 
     # The worker loads the symbolic engine on demand. Keep both inert on the UI thread.
     libraries = (

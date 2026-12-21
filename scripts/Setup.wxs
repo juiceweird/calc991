@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="$(var.AppName)" Manufacturer="juiceweird" Version="$(var.Version)"
+          UpgradeCode="$(var.BundleUpgrade)" IconSourceFile="assets\calc.ico"
+          AboutUrl="https://github.com/juiceweird/calc991" Compressed="yes">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl=""
+            ShowVersion="yes" SuppressOptionsUI="yes" LogoFile="$(var.Logo)"
+            LaunchTarget="[LocalAppDataFolder]Programs\$(var.AppName)\Calc991.exe"
+            LaunchWorkingFolder="[LocalAppDataFolder]Programs\$(var.AppName)" />
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage Id="Calculator" SourceFile="$(var.Installer)" Compressed="yes"
+                  Visible="no" Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

@@ -16,9 +16,11 @@
 
 ## Install on Windows
 
-Download the **Setup-x64.exe** asset from [Releases](https://github.com/juiceweird/calc991/releases) for v2.2.0 or newer. Run it, choose **Install**, then press the Windows key and type **Calc991**. Right-click the result and choose **Pin to Start** if you want a pinned icon. Windows 10 or 11 x64 and .NET Framework 4.8 are required.
+Download the **Setup-x64.exe** asset from [Releases](https://github.com/juiceweird/calc991/releases) for v2.3.0 or newer. Run it, choose **Install**, then press the Windows key and type **Calc991**. Right-click the result and choose **Pin to Start** if you want a pinned icon. Windows 10 or 11 x64 and .NET Framework 4.8 are required.
 
 Run the same setup again to repair or uninstall Calc991. You can also use **Settings → Apps → Installed apps → Calc991 → Uninstall**. History, notebooks and preferences stay in your user profile.
+
+**Automatic updates.** If you have v2.2.0 or earlier, run the new installer once. Starting with v2.3.0, installed copies can download verified releases in the background and apply them when you exit. Choose **… → Windows options** to switch to notifications or manual checks. [Update settings and troubleshooting](docs/guide.md#tray-and-updates).
 
 ## What you can do
 
@@ -51,7 +53,7 @@ Run the same setup again to repair or uninstall Calc991. You can also use **Sett
 
 ## Build and run
 
-Use **Windows 10 or 11 x64** with Python 3.10+ and .NET Framework 4.8. The repository contains the x64 engine and the calculation libraries. The calculator runs locally without WebView2. Opening the currency converter requests current exchange rates from [Coinbase](https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates). The last successful rates and manual rate entry work offline. The app checks GitHub for new stable versions once a day. You can turn off automatic alerts in **… → Windows options**.
+Use **Windows 10 or 11 x64** with Python 3.10+ and .NET Framework 4.8. The repository contains the x64 engine and the calculation libraries. The calculator runs locally without WebView2. Opening the currency converter requests current exchange rates from [Coinbase](https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates). The last successful rates and manual rate entry work offline. The default daily update check uses GitHub Releases. Portable builds offer notifications and manual downloads.
 
 From the repository root in PowerShell, run
 
@@ -90,6 +92,18 @@ The [user guide](docs/guide.md) covers keyboard shortcuts, notebook examples, de
 | [scripts](scripts) | Python builders for the native keypad resources and offline HTML |
 | [vendor](vendor) | Calculation libraries and QuickJS-NG for Windows |
 | [docs](docs) | User guide and screenshots |
+
+### Signing updates
+
+On the Windows account that owns the release key, sign the **final** setup file. For example, run this command for v2.3.0.
+
+```powershell
+.\scripts\sign-release.ps1 -Installer .\dist\installer\Calc991-v2.3.0-Setup-x64.exe
+```
+
+Copy the entire `Calc991-Signature-v1` line into the GitHub release body once. Use the matching `vX.Y.Z` tag and upload the unchanged `Calc991-vX.Y.Z-Setup-x64.exe`. Rebuilding or modifying the installer requires a new signature.
+
+Calc991 checks an ECDSA P-256 signature over the platform, version and SHA-256 hash using the [embedded public key](assets/update-public.txt). This signature is for the updater. Windows publisher verification uses a separate Authenticode certificate. The private signing key stays in the Windows user key store. The `-Initialize` option is for the initial creation of a key when no public key exists. Keep access to the signing account. Losing its key requires users to manually install a new build that trusts a replacement key.
 
 ## How it was built
 

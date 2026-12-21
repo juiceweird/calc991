@@ -15,14 +15,20 @@ using System.Reflection;
 [assembly:AssemblyTitle("Calc 991 Desktop")]
 [assembly:AssemblyDescription("Offline scientific calculator")]
 [assembly:AssemblyProduct("Calc 991 Desktop")]
-[assembly:AssemblyVersion("2.2.0.0")]
-[assembly:AssemblyFileVersion("2.2.0.0")]
+[assembly:AssemblyVersion("2.3.0.0")]
+[assembly:AssemblyFileVersion("2.3.0.0")]
 partial class Calc : Form {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [STAThread] static void Main(){
  try{if(!SetProcessDpiAwarenessContext(new IntPtr(-4)))SetProcessDPIAware();}
  catch(EntryPointNotFoundException){SetProcessDPIAware();}
- Application.EnableVisualStyles();Application.Run(new Calc());}
+ Application.EnableVisualStyles();
+ var window=new Calc();
+ Application.Run(window);
+ // Let Windows dispose the UI before launching the update helper.
+ if(window.finishUpdate)Updates.Finish();
+ }
+ bool finishUpdate;
 
  static System.Threading.Tasks.Task<T> ReadOperation<T>(Windows.Foundation.IAsyncOperation<T> operation){
  var tcs=new System.Threading.Tasks.TaskCompletionSource<T>();
@@ -175,6 +181,7 @@ partial class Calc : Form {
    if(!restoring)try{string p=PreferenceFile();Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,Round(compact?normalDip:heightDip).ToString());}
    catch(IOException){}catch(UnauthorizedAccessException){}
    base.OnFormClosed(e);
+   finishUpdate=!restoring&&e.CloseReason==CloseReason.UserClosing&&AutoInstall;
  }
  protected override void OnLocationChanged(EventArgs e){
    base.OnLocationChanged(e);

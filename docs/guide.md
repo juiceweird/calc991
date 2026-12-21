@@ -43,9 +43,17 @@ Scroll horizontally over tabs and the periodic table with the mouse wheel, or dr
 
 ### Tray and updates
 
-Use **Ctrl + Alt + K** while Calc991 is running to show the calculator or hide it when it has focus. Right-click the tray icon to show Calc991, check for updates or exit. The title bar close button exits. The **… → Windows options** submenu lets you disable the system-wide shortcut and automatic update alerts.
+Use **Ctrl + Alt + K** while Calc991 is running to show the calculator or hide it when it has focus. Right-click the tray icon to show Calc991, check for updates or exit. The title bar close button exits. The **… → Windows options** submenu lets you disable the system-wide shortcut and choose how Calc991 updates.
 
-Calc991 checks GitHub for a new stable release at startup if a daily check is due. A failed check can retry later. **… → Check for updates** also shows your version. Opening a release page and installing the new EXE are manual steps.
+If you use v2.2.0 or earlier, install [the latest setup EXE](https://github.com/juiceweird/calc991/releases/latest) once. Starting with v2.3.0, choose one mode in **… → Windows options**.
+
+- **Install updates on exit** is the default for installed copies with update checks enabled. Calc991 checks GitHub for a stable release once a day, downloads the installer in the background and verifies its signature. After the ready notification, close all Calc991 windows or choose **Exit** in the tray menu. The updater verifies the file again and runs setup quietly. Hiding the window keeps the app running.
+- **Notify me about updates** keeps the daily check and lets you download and install releases yourself. This is the default for portable builds.
+- **Manual updates only** turns off background checks. Earlier versions with automatic alerts disabled keep this preference.
+
+Changing away from automatic installation cancels a pending update. Use **… → Check for updates** to check now. If a download fails or its signature cannot be verified, Calc991 skips installation. Retry the check or visit the release page. If you close the app before a download finishes, it can try again on the next launch.
+
+Updates keep your native history, notebooks, skins and preferences. For an extra copy of your data, use **… → Back up data**.
 
 ## Enter a calculation
 

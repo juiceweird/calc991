@@ -17,6 +17,20 @@ partial class Calc {
     NotifyIcon tray;
     bool automatic=true,checking,hotkey=true,registered,updateReady;
     string lastCheck="";
+    readonly bool installed=Updates.Installed;
+    bool install=true;
+    Version staged;
+    System.Threading.CancellationTokenSource transfer;
+    bool AutoInstall{get{return installed&&automatic&&install;}}
+    void SetUpdates(bool checks,bool apply){
+        automatic=checks;install=apply;lastCheck="";
+        SaveIntegration();
+        if(transfer!=null)transfer.Cancel();
+        if(installed&&!AutoInstall){
+            bool ignored;
+            staged=Updates.Resume(false,out ignored);
+        }
+    }
     static readonly Version Current=typeof(Calc).Assembly.GetName().Version;
     const string Releases="https://github.com/juiceweird/calc991/releases/latest";
     string IntegrationPath{get{return Path.Combine(Path.GetDirectoryName(PreferenceFile()),"integration.txt");}}
@@ -24,7 +38,7 @@ partial class Calc {
     void SaveIntegration(){
         try{
             Directory.CreateDirectory(Path.GetDirectoryName(IntegrationPath));
-            File.WriteAllLines(IntegrationPath,new[]{automatic?"1":"0",hotkey?"1":"0",lastCheck});
+            File.WriteAllLines(IntegrationPath,new[]{automatic?"1":"0",hotkey?"1":"0",lastCheck,install?"1":"0"});
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
     void RegisterToggle(){
@@ -35,7 +49,7 @@ partial class Calc {
         try{
             if(File.Exists(IntegrationPath)){
                 var a=File.ReadAllLines(IntegrationPath);
-                if(a.Length>=3){automatic=a[0]=="1";hotkey=a[1]=="1";lastCheck=a[2];}
+                if(a.Length>=3){automatic=a[0]=="1";hotkey=a[1]=="1";lastCheck=a[2];install=a.Length<4||a[3]=="1";}
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}
         RegisterToggle();
@@ -50,10 +64,20 @@ partial class Calc {
             updateTimer.Interval=3600000;
             if(automatic&&Today!=lastCheck)CheckNow(false);
         };
+        if(installed){
+            bool failed;
+            staged=Updates.Resume(AutoInstall,out failed);
+            updateReady=staged!=null||failed;
+            if(failed){
+                lastCheck=Today;SaveIntegration();
+                tray.ShowBalloonTip(10000,"Calc991 update","Installation failed. Check for updates to retry or click to view the release.",ToolTipIcon.Warning);
+            }
+        }
         updateTimer.Start();
     }
     void EndIntegration(){
         if(registered&&IsHandleCreated)UnregisterHotKey(Handle,ShowApp);
+        if(transfer!=null)transfer.Cancel();
         registered=false;updateTimer.Dispose();
         if(tray!=null){tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Dispose();tray=null;}
     }
@@ -74,11 +98,14 @@ partial class Calc {
             hotkey=!hotkey;RegisterToggle();SaveIntegration();
             if(hotkey&&!registered)MessageBox.Show(this,"Another app is using Ctrl+Alt+K.","Calc991");
         });
-        system.DropDownItems.Add((automatic?"✓  ":"")+"Automatic update alerts",null,delegate{automatic=!automatic;SaveIntegration();});
+        system.DropDownItems.Add(new ToolStripSeparator());
+        if(installed)system.DropDownItems.Add((AutoInstall?"✓  ":"")+"Install updates on exit",null,delegate{SetUpdates(true,true);});
+        system.DropDownItems.Add((automatic&&!AutoInstall?"✓  ":"")+"Notify me about updates",null,delegate{SetUpdates(true,false);});
+        system.DropDownItems.Add((!automatic?"✓  ":"")+"Manual updates only",null,delegate{SetUpdates(false,false);});
         menu.Items.Add(system);
         menu.Items.Add("Back up data…",null,delegate{BeginInvoke((Action)(()=>BackupDialog(false)));});
         menu.Items.Add("Restore backup…",null,delegate{BeginInvoke((Action)(()=>BackupDialog(true)));});
-        menu.Items.Add(updateReady?"Update available…":"Check for updates    v"+Current.ToString(3),null,delegate{BeginInvoke((Action)(()=>CheckNow(true)));});
+        menu.Items.Add(staged!=null?"Install v"+staged+" on exit…":checking?"Checking for updates…":updateReady?"Update available…":"Check for updates    v"+Current.ToString(3),null,delegate{BeginInvoke((Action)(()=>CheckNow(true)));});
         foreach(ToolStripItem i in menu.Items)i.Padding=new Padding(6,4,6,4);
     }
     internal static string Download(bool rates){
@@ -111,21 +138,46 @@ partial class Calc {
         catch(Exception){MessageBox.Show(this,Releases,"Calc991 downloads");}
     }
     async void CheckNow(bool manual){
-        if(checking)return;
+        if(checking||restoring)return;
+        if(staged!=null){
+            if(manual)MessageBox.Show(this,"Version "+staged+" will install when you exit Calc991. Change Windows options to cancel.","Calc991");
+            return;
+        }
         checking=true;
+        var cancel=transfer=new System.Threading.CancellationTokenSource();
         try{
-            var latest=await Task.Run(()=>ParseRelease(Download(false)));
-            if(IsDisposed||tray==null)return;
-            if(restoring)return;
-            lastCheck=Today;SaveIntegration();updateReady=latest>Current;
+            string json=await Task.Run(()=>Download(false));
+            if(IsDisposed||tray==null||restoring||cancel.IsCancellationRequested)return;
+            Version latest=ParseRelease(json);
+            updateReady=latest>Current;
+            if(!updateReady){
+                lastCheck=Today;SaveIntegration();
+                if(manual)MessageBox.Show(this,"Your version is "+Current.ToString(3)+". No newer stable release was found.","Calc991");
+                return;
+            }
             string body="Calc991 "+latest+" is available.";
+            if(AutoInstall){
+                string signature=Updates.Signature(json);
+                try{
+                    await Task.Run(()=>Updates.Stage(latest,signature,cancel.Token));
+                    if(IsDisposed||tray==null||restoring||cancel.IsCancellationRequested)return;
+                    staged=latest;lastCheck=Today;SaveIntegration();
+                    body="Version "+latest+" is ready. Exit Calc991 to install it.";
+                    if(manual)MessageBox.Show(this,body,"Calc991");
+                    else tray.ShowBalloonTip(8000,"Calc991 update",body,ToolTipIcon.Info);
+                    return;
+                }catch(Exception){
+                    if(IsDisposed||tray==null||restoring||cancel.IsCancellationRequested)return;
+                    body+=" Could not download or verify the installer. Nothing will be installed automatically.";
+                }
+            }
+            lastCheck=Today;SaveIntegration();
             if(manual){
-                if(!updateReady)MessageBox.Show(this,"Your version is "+Current.ToString(3)+". No newer stable release was found.","Calc991");
-                else if(MessageBox.Show(this,body+" Open the GitHub release?","Calc991",MessageBoxButtons.YesNo)==DialogResult.Yes)OpenRelease();
-            }else if(automatic&&updateReady)tray.ShowBalloonTip(8000,"Calc991 update",body+" Click to view on GitHub.",ToolTipIcon.Info);
+                if(MessageBox.Show(this,body+" Open the GitHub release?","Calc991",MessageBoxButtons.YesNo)==DialogResult.Yes)OpenRelease();
+            }else if(automatic)tray.ShowBalloonTip(8000,"Calc991 update",body+" Click to view on GitHub.",ToolTipIcon.Info);
         }catch(Exception){
-            if(manual&&!IsDisposed)MessageBox.Show(this,"Could not reach GitHub. Check your connection and try again.","Calc991");
-        }finally{checking=false;}
+            if(manual&&!IsDisposed&&!cancel.IsCancellationRequested)MessageBox.Show(this,"Could not reach GitHub. Check your connection and try again.","Calc991");
+        }finally{checking=false;transfer=null;cancel.Dispose();}
     }
 }
 internal sealed partial class NativePad {

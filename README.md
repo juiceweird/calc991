@@ -22,7 +22,9 @@
 
 **Explore a graph.** Plot Cartesian, polar, parametric or implicit curves. Drag to pan, scroll to zoom, and use the graph tools to trace a point, find roots or draw a tangent. Save the plot as a PNG.
 
-**Keep calculations together.** The notebook lets you define a value once and reuse it across lines. Change the value and run the page again. Search up to 5,000 previous calculations and export your history as CSV.
+**Keep calculations together.** The notebook lets you define a value once and reuse it across lines. Change the value and run the page again. Search up to 5,000 previous calculations, pin frequently used results and export your history as CSV.
+
+**Work beside another app.** Press **Ctrl + Shift + M** for a compact floating calculator. Copy an expression as text, LaTeX or an image from the title bar menu. Press **Ctrl + Shift + K** to customize the shortcuts.
 
 | Tool | What it does |
 | --- | --- |
@@ -76,7 +78,7 @@ The main and alternate keypads use artwork cropped from the reference app. Each 
 
 ### Native Windows rendering
 
-[QuickPad](src/desktop/QuickPad.cs) handles the standard keys with [QuickMath](src/desktop/QuickMath.cs). The first structured field or tool passes the expression, selection, answer and pending history to [NativePad](src/desktop/NativePad.cs). Both views draw the same key artwork. The Windows host requests a 68,000,000-byte maximum resident working set. This limit is separate from committed memory, and Windows may page out data under pressure.
+[QuickPad](src/desktop/QuickPad.cs) handles the standard keys with [QuickMath](src/desktop/QuickMath.cs). The first structured field or tool passes the expression, selection, answer and pending history to [NativePad](src/desktop/NativePad.cs). Both views use [the same renderer](src/desktop/Finish.cs) for textured surfaces, keycaps and cached type outlines. The LCD and clipboard images share [one formula layout](src/engine/desktop.js). The Windows host requests a 68,000,000-byte maximum resident working set. After six seconds of inactivity on the lightweight keypad, it requests a 29 MB resident budget until input resumes. These budgets are separate from private committed memory. Windows can page out data to meet them.
 
 The [resource builder](scripts/native.py) embeds the shared field editor, calculation functions and panel definitions. [QuickJS-NG](https://github.com/quickjs-ng/quickjs/releases/tag/v0.18.0) runs this logic in process, without its standard host library. The [layout code](src/engine/layout.js) produces drawing commands. Windows Forms handles text entry, keyboard and pointer events. GDI+ draws formulas, graphs, menus and skins. Some fonts, typesetting and panel spacing still differ from the browser edition.
 

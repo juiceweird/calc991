@@ -1,5 +1,5 @@
 """Compile the shared calculation and panel functions for the Windows renderer."""
-import json,base64,struct
+import json,struct
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 dist=root/'dist'
@@ -22,10 +22,9 @@ for key in ('modeIcons','drawer','cats','units','convert'):
             tiles.append([0,270,0,0,tile])
 with (dist/'keypad.bin').open('wb') as out:
     out.write(struct.pack('<i',len(tiles)))
-    for x,y,w,h,url in tiles:
-        data=base64.b64decode(url.split(',',1)[1],validate=True)
-        out.write(struct.pack('<4hi',x,y-270,w,h,len(data)))
-        out.write(data)
+    # Windows renders all artwork from paths. Keep only the hit rectangles.
+    for x,y,w,h,_ in tiles:
+        out.write(struct.pack('<4h',x,y-270,w,h))
 def read(name):
     return (root/'src'/name).read_text(encoding='utf8')
 def part(s,start,end=None):
@@ -62,10 +61,11 @@ code=[
  read('web/fields.js'),
  read('engine/windows.js'),
  read('engine/layout.js'),
+ read('engine/desktop.js'),
  'renderEdit(); true'
 ]
 s='\n'.join(code)
 s=s.replace("document.querySelector('header span')","roots.header.querySelector('span')").replace("$('header span')","roots.header.querySelector('span')")
 s=s.replace("function page(title,html,back=menu){stop();","function page(title,html,back=menu){reload++;stop();")
-s=s.replace("V.className='show '+cls","V.className='show '+cls")
+s=s.replace("historyList=[];save('history',[])","historyList=[];save('history',[]);save('pins',[])")
 (dist/'program.js').write_text(s,encoding='utf8')

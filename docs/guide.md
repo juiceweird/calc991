@@ -10,6 +10,31 @@ Extract all three files together and launch `Calc991.exe`. Enter `2+3*4` and pre
 - Press **F9** from the keypad or start with `Calc991.exe --full` to keep the advanced editor loaded. Close panels and clear the line before pressing **F9** again. Some settings, including custom skins and user-defined functions, keep the editor active.
 - Saved data from an older browser profile stays in that profile. The app can read the previous native keypad's pending rows and answer on first launch. Keep the previous version available for older notebooks, history and preferences.
 
+## Desktop controls
+
+Open the **…** menu at the top left or press **Alt + Space**. The pin keeps the window above other apps. Compact mode floats a smaller calculator and restores your previous window size and pin preference when you leave it. Double-click the title bar or press **F11** to fit the calculator to the current display. Drag an edge to resize it while keeping the keypad proportions.
+
+Use **Ctrl + Shift + K** to edit shortcuts. Click an action's shortcut field, press a Ctrl combination or an available function key, then choose **Save**. **Delete** clears a binding and **Defaults** restores the original set.
+
+| Default shortcut | Action |
+| --- | --- |
+| Ctrl + Shift + T | Toggle always on top |
+| Ctrl + Shift + M | Toggle compact mode |
+| Ctrl + H | Search calculation history |
+| Ctrl + Shift + C | Copy the expression as plain text |
+| Ctrl + Shift + L | Copy LaTeX |
+| Ctrl + Shift + I | Copy a typeset image |
+| Ctrl + G | Open the graph |
+| Ctrl + comma | Open settings |
+| Ctrl + Shift + S | Choose a skin |
+| F11 | Fit or restore |
+
+The copy commands use the keypad expression or the current definite integral. Finish any empty fields before copying LaTeX or an image. For long expressions that won't fit into one image, use plain text or LaTeX.
+
+In **Calculation history**, type part of the expression or result to filter entries. Choose **Pin** to save a calculation at the top, **Pinned** to show only saved entries, or click the expression to recall it. Pins survive the rolling 5,000-entry history limit. Clearing history removes the pins too.
+
+Scroll horizontally over tabs and the periodic table with the mouse wheel, or drag sideways. The calculator respects the Windows menu animation preference.
+
 ## Enter a calculation
 
 Click a key or type an expression. The yellow **SHIFT** and violet **ALPHA** buttons select the matching label above the next key. Press **2nd** for the alternate keypad and **1st** to return.

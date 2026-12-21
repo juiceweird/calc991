@@ -16,12 +16,28 @@ partial class Calc {
     internal NativePad pad;
     [DllImport("kernel32.dll",SetLastError=true)]
     static extern bool SetProcessWorkingSetSizeEx(IntPtr process,UIntPtr min,UIntPtr max,uint flags);
-    void StartPad(){
-        // Keep the resident working set of this single-process app below 70 decimal MB.
+    readonly Timer idleBudget=new Timer{Interval=6000};
+    bool resting;
+    // The operating system controls residency. Neither limit changes the
+    // process commit or forces a garbage collection on the UI thread.
+    bool Budget(uint bytes){
         using(var process=System.Diagnostics.Process.GetCurrentProcess())
-            if(!SetProcessWorkingSetSizeEx(process.Handle,(UIntPtr)1048576,(UIntPtr)68000000,4))
-                Text="Calc 991 · Working set limit unavailable";
+            return SetProcessWorkingSetSizeEx(process.Handle,(UIntPtr)1048576,(UIntPtr)bytes,4);
+    }
+    internal void Activity(){
+        idleBudget.Stop();
+        if(resting){Budget(68000000);resting=false;}
+        if(basic!=null&&pad==null)idleBudget.Start();
+    }
+    void StartPad(){
+        if(!Budget(68000000))Text="Calc 991 · Working set limit unavailable";
+        idleBudget.Tick+=delegate{
+            idleBudget.Stop();
+            if(basic!=null&&pad==null&&!dragging)resting=Budget(29000000);
+        };
+        Disposed+=delegate{idleBudget.Dispose();};
         Launch();
+        Shown+=delegate{Activity();};
     }
     QuickPad basic;
     DesktopState state;
@@ -45,12 +61,12 @@ partial class Calc {
         if(source!=pad||state.Advanced||IsDisposed)return;
         basic=new QuickPad(this,state);Controls.Add(basic);
         basic.BringToFront();basic.FocusEntry();pad=null;
-        Controls.Remove(source);source.Dispose();
+        Controls.Remove(source);source.Dispose();Activity();
     }
     public void OpenFull(bool pin=false){
         if(pad!=null)return;
         try{
-            basic.ReleaseSurface();
+            Activity();idleBudget.Stop();basic.ReleaseSurface();
             pad=new NativePad(this,folder);
             Controls.Add(pad);
             pad.Pin=pin;
@@ -82,6 +98,7 @@ internal sealed partial class NativePad : Panel {
     static readonly CultureInfo US=CultureInfo.InvariantCulture;
     const float Unit=2.7f;
     readonly Calc host;
+    readonly Motion motion;
     readonly string dir;
     readonly Engine js=new Engine(24);
     readonly Dictionary<int,Timer> clocks=new Dictionary<int,Timer>();
@@ -98,7 +115,7 @@ internal sealed partial class NativePad : Panel {
     readonly Timer errorClock=new Timer{Interval=3800};
     public string LastError="";
     public NativePad(Calc owner,string path){
-        host=owner;dir=path;
+        host=owner;dir=path;motion=new Motion(Invalidate);
         Dock=DockStyle.Fill;DoubleBuffered=true;ResizeRedraw=true;
         SetStyle(ControlStyles.Selectable,true);TabStop=true;
         BackColor=Color.FromArgb(22,25,28);
@@ -123,7 +140,8 @@ internal sealed partial class NativePad : Panel {
                 string k=Path.GetFileNameWithoutExtension(f);
                 js.Eval("saved["+Q(k)+"]="+Q(File.ReadAllText(f))+";true");
             }
-            js.Load("math.js");
+            if(old.Expression!=""||previous.Advanced||old.Done||
+               old.Queue.Any(k=>k!="nav:0"&&k!="nav:2"&&k!="nav:4"))LoadMath();
             js.Load("program.js");
             Func<bool,string> flag=b=>b?"true":"false";
             string opts="{angle:"+Q(previous.Angle)+",digits:"+previous.Digits+",size:"+F(previous.Size)+",font:"+Q(previous.Font)+",format:"+Q(previous.Fraction?"Fraction":"Auto")+",hideDec:"+flag(previous.HideDecimal)+"}";
@@ -141,23 +159,25 @@ internal sealed partial class NativePad : Panel {
             host.ResizeBegin-=BeginSizing;host.ResizeEnd-=EndSizing;
             foreach(var t in clocks.Values)t.Dispose();
             foreach(var f in fonts.Values)f.Dispose();
-            StopCamera();preview.Dispose();errorClock.Dispose();js.Dispose();art.Dispose();ReleaseSurface();
+            StopCamera();motion.Dispose();preview.Dispose();errorClock.Dispose();js.Dispose();ReleaseSurface();
         }
         base.Dispose(disposing);
     }
-    public string Test(string expr){return js.Eval(expr);}
+    public string Test(string expr){LoadMath();return js.Eval(expr);}
     public void Call(string kind,string args=""){
         if(!started||IsDisposed||locked)return;
         try{
             locked=true;
             bool wasPanel=page>=0;
+            if(!mathReady&&kind!="init"&&kind!="update"&&kind!="close"&&kind!="skin"&&
+               !(kind=="desktop"&&args!="6")&&!(kind=="field"&&js.Eval("screen")=="Calculation history"))LoadMath();
             if(kind!="timer"&&kind!="update")Cancel(-1);
             var lines=js.Eval("dispatch("+Q(kind)+(args==""?"":","+args)+")",8000).Split('\n');
             ops=lines.Select(line=>line.Split('\t').Select(Decode).ToArray()).ToArray();
             state=ops.First(a=>a[0]=="state");
             var p=ops.FirstOrDefault(a=>a[0]=="panel");
             int id=p==null?-1:int.Parse(p[1]);
-            if(page!=id){if(capture!=null)StopCamera();scroll=0;strips.Clear();ink.Clear();page=id;}
+            if(page!=id){motion.Page();pressed=hover=-1;if(capture!=null)StopCamera();scroll=0;strips.Clear();ink.Clear();page=id;}
             extent=p==null?0:Math.Max(0,N(p[7])+N(p[6])-N(p[5]));
             scroll=Math.Min(extent,scroll);
             chart=p!=null&&p[8].Contains("graph");
@@ -300,7 +320,7 @@ internal sealed partial class NativePad : Panel {
                 Control box;
                 if(!editors.TryGetValue(k,out box)){
                     if(combo){
-                        var cb=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,DropDownWidth=Math.Max(Px(r.Width),Px(230))};
+                        var cb=new ChoiceBox{DropDownWidth=Math.Max(Px(r.Width),Px(230))};
                         string[] choices=a[7].Split('\u001f');
                         foreach(var option in choices)cb.Items.Add(option.Split('\u001e').Last());
                         cb.SelectionChangeCommitted+=delegate{if(!updating&&cb.SelectedIndex>=0)Call("field",k+","+Q(choices[cb.SelectedIndex].Split('\u001e')[0])+",0,0");};
@@ -312,7 +332,9 @@ internal sealed partial class NativePad : Panel {
                         tb.KeyDown+=delegate(object s,KeyEventArgs e){if(!multi&&e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Call("return",k.ToString());}};
                         box=tb;
                     }
-                    box.ForeColor=a[12]=="cv"?Color.Black:Color.White;box.BackColor=C(a[12]=="cv"?"#d4e4e3":a[13]=="grow"?"#21262b":"#23252b");
+                    box.Enter+=delegate{Invalidate();};box.Leave+=delegate{Invalidate();};
+                    box.ForeColor=a[12]=="cv"?Finish.LcdInk:Color.White;
+                    box.BackColor=a[12]=="cv"?Finish.Lcd:C(a[13]=="grow"?"#21262b":"#191c24");
                     editors[k]=box;Controls.Add(box);
                 }
                 box.Font=Face("Segoe UI",Math.Max(10,Px(14)));
@@ -337,6 +359,7 @@ internal sealed partial class NativePad : Panel {
         }
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        if(host.Shortcut(key))return true;
         Keys k=key&Keys.KeyCode;
         if((key&Keys.Control)!=0){
             if(k==Keys.Oemplus||k==Keys.Add||k==Keys.Subtract||k==Keys.OemMinus||k==Keys.D0){
@@ -394,14 +417,14 @@ internal sealed partial class NativePad : Panel {
     protected override void OnMouseWheel(MouseEventArgs e){
         var p=At(e);var t=Find(p,"strip");
         if((ModifierKeys&Keys.Control)!=0)host.ScaleWindow(e.Delta>0?"larger":"smaller");
-        else if(t.key>=0)Pan(t,strips[t.key]-e.Delta*.85f);
+        else if(t.key>=0)motion.Scroll(t.key,strips[t.key],-e.Delta*.85f,t.max,v=>Pan(t,v));
         else if(Find(p,"sample").key>=0)Call("skin",e.Delta>0?"-1":"1");
         else if(chart)Graph("wheel",p,-e.Delta);
-        else ScrollPage(scroll-e.Delta*.72f);
+        else if(extent>0)motion.Scroll(-1,scroll,-e.Delta*.72f,extent,ScrollPage);
     }
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;
-        Cancel(-1);Focus();Capture=true;downAt=At(e);held=Find(downAt);pressed=held.key;moved=false;startScroll=scroll;
+        motion.StopScroll();Cancel(-1);Focus();Capture=true;downAt=At(e);held=Find(downAt);pressed=held.type=="glyph"?-1:held.key;moved=false;startScroll=scroll;
         Target row=Find(downAt,"strip");strip=row.key;if(strip>=0)startX=strips[strip];
         if(held.type=="chart")Graph("pointerdown",downAt);
         if(held.type=="ink"){ink.Add(new List<PointF>());AddPoint(downAt);}
@@ -418,11 +441,13 @@ internal sealed partial class NativePad : Panel {
             else if(moved&&strip>=0)Pan(targets.FirstOrDefault(a=>a.type=="strip"&&a.key==strip),startX-dx);
             else if(moved&&page>=0&&held.type!="sample")ScrollPage(startScroll-dy);
         }
-        if(hover!=t.key){hover=t.key;Cursor=t.key<0?Cursors.Default:Cursors.Hand;Invalidate();}
+        int hot=t.type=="glyph"?-1:t.key;
+        Cursor=t.type=="glyph"?Cursors.IBeam:hot<0?Cursors.Default:Cursors.Hand;
+        if(hover!=hot){hover=hot;Invalidate();}
     }
     protected override void OnMouseLeave(EventArgs e){hover=-1;Invalidate();}
     protected override void OnMouseUp(MouseEventArgs e){
-        var p=At(e);var t=Find(p);Capture=false;pressed=-1;Invalidate();
+        var p=At(e);var t=Find(p);if(page<0)motion.Release(pressed);Capture=false;pressed=-1;Invalidate();
         if(e.Button!=MouseButtons.Left)return;
         if(held.type=="chart"){Graph("lostpointercapture",p);return;}
         if(held.type=="ink"){SendInk();return;}
@@ -430,7 +455,7 @@ internal sealed partial class NativePad : Panel {
         if(t.key!=held.key||moved&&page>=0)return;
         if(t.type=="button")Call("click",t.key.ToString());
         else if(t.type=="key"||t.type=="joy")Call("btn",t.key.ToString());
-        else if(t.type=="glyph")Call("cursor",(t.key+(p.X>t.rect.Left+t.rect.Width/2&&state[16].ElementAtOrDefault(t.key)!='□'?1:0)).ToString());
+        else if(t.type=="glyph")Call("cursor",(t.key+(t.key<state[16].Length&&p.X>t.rect.Left+t.rect.Width/2&&state[16].ElementAtOrDefault(t.key)!='□'?1:0)).ToString());
         else if(t.type=="outside")Call("close");
     }
 }

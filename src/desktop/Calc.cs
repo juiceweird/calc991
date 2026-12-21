@@ -15,8 +15,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("Calc 991 Desktop")]
 [assembly:AssemblyDescription("Offline scientific calculator")]
 [assembly:AssemblyProduct("Calc 991 Desktop")]
-[assembly:AssemblyVersion("2.0.0.0")]
-[assembly:AssemblyFileVersion("2.0.0.0")]
+[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyFileVersion("2.1.0.0")]
 partial class Calc : Form {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [STAThread] static void Main(){
@@ -63,7 +63,7 @@ partial class Calc : Form {
  for(int i=0;i<result.Count;i++){var candidates=result[i].GetTextCandidates();if(candidates.Count>0)pieces.Add(candidates[0]);}
  return String.Join("",pieces);
  }
-// Size is specified for the client area. Windows owns the title bar and frame.
+// Size is specified for the keypad, excluding the resize margin and caption.
  // Android capture: columns 0..1079, rows 270..2363. Excludes system and advertising space.
  const double Aspect=1080.0/2094.0;
  const int DefaultHeight=875;
@@ -94,12 +94,12 @@ partial class Calc : Form {
    try{return Math.Max(96,(int)GetDpiForWindow(Handle));}
    catch(EntryPointNotFoundException){using(Graphics g=CreateGraphics())return Round(g.DpiY);}
  }
- Size Trim(){return new Size(Math.Max(0,Width-ClientSize.Width),Math.Max(0,Height-ClientSize.Height));}
+ Size Trim(){return new Size(Math.Max(0,Width-ClientSize.Width+Padding.Horizontal),Math.Max(0,Height-ClientSize.Height+Padding.Vertical));}
  static int Usable(Rectangle area,Size frame){
    return Math.Max(1,Math.Min(area.Height-frame.Height,(int)((area.Width-frame.Width)/Aspect)));
  }
- static Size RatioSize(double h,Rectangle area,Size frame,int d){
-   int max=Usable(area,frame),min=Math.Min(max,Round(568*d/96.0));
+ Size RatioSize(double h,Rectangle area,Size frame,int d){
+   int max=Usable(area,frame),min=Math.Min(max,Round((compact?470:568)*d/96.0));
    int height=Limit(Round(h),min,max);
    return new Size(Round(height*Aspect)+frame.Width,height+frame.Height);
  }
@@ -107,7 +107,7 @@ partial class Calc : Form {
    return new Rectangle(Limit(box.X,area.Left,area.Right-box.Width),Limit(box.Y,area.Top,area.Bottom-box.Height),box.Width,box.Height);
  }
  // Anchor the opposite corner. When one edge is dragged, center the perpendicular pair.
- static Rectangle DragRect(Rectangle start,Rectangle raw,int edge,Rectangle area,Size frame,int d){
+ Rectangle DragRect(Rectangle start,Rectangle raw,int edge,Rectangle area,Size frame,int d){
    bool left=edge==1||edge==4||edge==7, top=edge==3||edge==4||edge==5;
    int w=raw.Width-frame.Width,h=raw.Height-frame.Height;
    bool horizontal=edge==1||edge==2, vertical=edge==3||edge==6;
@@ -121,6 +121,7 @@ partial class Calc : Form {
    if(!ready||internalMove||WindowState!=FormWindowState.Normal||IsDisposed)return;
    Rectangle work=screen.WorkingArea;
    int scale=CurrentDpi();
+   if(scale!=dpi||bar!=Round((compact?26:32)*scale/96.0))FrameDpi(scale);
    Size trim=Trim();
    Size sz=RatioSize(fitMode?Usable(work,trim):heightDip*scale/96,work,trim,scale);
    Rectangle box=new Rectangle(hint.Location,sz);
@@ -151,7 +152,7 @@ partial class Calc : Form {
    }else{
      fitMode=false;
      int d=CurrentDpi();
-     int target=cmd=="reset"?Round(DefaultHeight*d/96.0):Round(ClientSize.Height*(cmd=="larger"?1.1:1/1.1));
+     int target=cmd=="reset"?Round(DefaultHeight*d/96.0):Round((ClientSize.Height-Padding.Vertical)*(cmd=="larger"?1.1:1/1.1));
      heightDip=cmd=="reset"?DefaultHeight:(RatioSize(target,s.WorkingArea,Trim(),d).Height-Trim().Height)*96.0/d;
    }
    ResizeOn(s,Bounds,true);
@@ -171,7 +172,7 @@ partial class Calc : Form {
  }
  protected override void OnFormClosed(FormClosedEventArgs e){
    ready=false;
-   try{string p=PreferenceFile();Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,Round(heightDip).ToString());}
+   try{string p=PreferenceFile();Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,Round(compact?normalDip:heightDip).ToString());}
    catch(IOException){}catch(UnauthorizedAccessException){}
    base.OnFormClosed(e);
  }
@@ -183,7 +184,10 @@ partial class Calc : Form {
    }
  }
  protected override void WndProc(ref Message msg){
+   // Keep Windows resize and snap support while painting the caption ourselves.
+   if(msg.Msg==0x83&&FormBorderStyle==FormBorderStyle.None){msg.Result=IntPtr.Zero;return;}
    if(!ready){base.WndProc(ref msg);return;}
+   if(FrameHit(ref msg))return;
    int code=msg.Msg;
    if((code==WM_SYSCOMMAND&&((long)msg.WParam&0xfff0)==0xf030)||
      (code==WM_NCLBUTTONDBLCLK&&msg.WParam.ToInt64()==2)){
@@ -226,7 +230,7 @@ partial class Calc : Form {
    base.WndProc(ref msg);
    if(code==WM_EXITSIZEMOVE){
      dragging=false;
-     if(dragSized)heightDip=ClientSize.Height*96.0/CurrentDpi();
+     if(dragSized)heightDip=(ClientSize.Height-Padding.Vertical)*96.0/CurrentDpi();
      ResizeOn(Screen.FromHandle(Handle),Bounds,false);
    }
    if(code==WM_DISPLAYCHANGE||code==WM_SETTINGCHANGE)QueueFit();
@@ -240,7 +244,7 @@ partial class Calc : Form {
     });
    }
    if(code==5&&!internalMove&&!dragging&&msg.WParam.ToInt64()==0&&ClientSize.Height>100&&
-     Math.Abs(ClientSize.Width-ClientSize.Height*Aspect)>1)QueueFit();
+     Math.Abs(ClientSize.Width-Padding.Horizontal-(ClientSize.Height-Padding.Vertical)*Aspect)>1)QueueFit();
  }
 
  Calc(){
@@ -251,7 +255,7 @@ partial class Calc : Form {
  ClientSize=new Size(Round(700*Aspect),700);
  Location=new Point(home.Left+(home.Width-Width)/2,home.Top+(home.Height-Height)/2);
  Load+=delegate{LoadPlacement();};
- BackColor=Color.FromArgb(22,25,28);
+ SetupFrame();
  StartPad();
  }
 }

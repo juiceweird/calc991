@@ -26,7 +26,10 @@ internal sealed partial class NativePad {
         using(var b=new SolidBrush(c)){
             fmt.LineAlignment=StringAlignment.Center;fmt.Alignment=center?StringAlignment.Center:StringAlignment.Near;fmt.Trimming=StringTrimming.EllipsisCharacter;
             if(!wrap)fmt.FormatFlags|=StringFormatFlags.NoWrap;
-            if(!wrap&&s.Length>2&&s.Length*size*.55>rect.Width)size=Math.Max(Math.Min(10,size),Math.Min(size,rect.Width/(s.Length*.51f)));
+            if(!wrap&&s.Length>2&&s.Length*size*.72f>rect.Width){
+                float measured=g.MeasureString(s,Face(family,size),10000,fmt).Width;
+                if(measured>rect.Width)size=Math.Max(Math.Min(9,size),size*(rect.Width-1)/measured);
+            }
             g.DrawString(s,Face(family,size),b,rect,fmt);
         }
     }
@@ -35,8 +38,14 @@ internal sealed partial class NativePad {
     }
     void Display(Graphics g){
         Color color=C(state[11]);float f=N(state[7]);string font=state[8];
-        float origin=10,top=20,height=f*1.5f;
+        float origin=12,top=22,height=f*1.5f;
         var clip=g.Save();g.SetClip(new RectangleF(9,17,365,state[2]=="1"?412:172));
+        int formula=Array.FindIndex(ops,a=>a[0]=="formula");
+        float typeset=formula<0?0:DrawFormula(g,ops,formula,new RectangleF(12,top,356,76),color,f*1.2f,false);
+        if(typeset>0){
+            height=Math.Max(height,typeset+4);
+            if(page<0)Mark(new RectangleF(10,top,360,height),state[16].Length,"glyph");
+        }else{
         foreach(var a in ops)if(a[0]=="glyph"&&(a[7]=="caret"||a[7]=="sel"))origin=Math.Min(10,371-N(a[1])-N(a[3]));
         foreach(var a in ops){
             if(a[0]=="raw"){
@@ -72,14 +81,17 @@ internal sealed partial class NativePad {
                 using(var pen=new Pen(color,1.1f))g.DrawLines(pen,new[]{new PointF(x,y+h*.6f),new PointF(x+u*.2f,y+h*.55f),new PointF(x+u*.44f,y+h),new PointF(x+u*.7f,y+1),new PointF(x+w,y+1)});
             }
         }
+        }
         g.Restore(clip);
-        TextAt(g,"⋮",new RectangleF(371,23,18,19),13,color,true);
+        Finish.Icon(g,19,380,32,16,Color.FromArgb(176,color));
         if(page<0)Mark(new RectangleF(365,18,27,26),75,"key");
         var t=ops.First(a=>a[0]=="answer");
         if(t[1]==""&&t[2]=="")return;
         float ry=top+height+4;
-        TextAt(g,"⋮",new RectangleF(12,ry,18,18),13,color,true);
+        Finish.Icon(g,19,21,ry+9,16,Color.FromArgb(176,color));
         if(page<0)Mark(new RectangleF(9,ry,380,Math.Max(20,186-ry)),76,"key");
+        int result=Array.FindIndex(ops,a=>a[0]=="matrixResult");
+        if(result>=0&&DrawFormula(g,ops,result,new RectangleF(32,ry,354,186-ry),color,f*1.1f,true)>0)return;
         if(t[2].Length>0){
             float w=Math.Max(t[2].Length,t[3].Length)*f*.64f+5;
             TextAt(g,t[2],new RectangleF(388-w,ry,w,f*1.45f),f,color,true,font);
@@ -128,12 +140,15 @@ internal sealed partial class NativePad {
             case "panel":{
                 classes=a[8];var card=new RectangleF(N(a[2]),N(a[3]),N(a[4]),N(a[5]));
                 var outer=new RectangleF(0,0,400,776);
-                Fill(g,outer,Color.FromArgb(150,0,0,0));Mark(outer,-2,"outside");Mark(card,-1,"empty");
-                Fill(g,card,C(chart?"#0f182a":classes.Contains("full")?"#21262b":"#333439"),classes.Contains("full")||classes.Contains("drawer")?0:13);
+                Fill(g,outer,Color.FromArgb(161,4,5,10));Mark(outer,-2,"outside");Mark(card,-1,"empty");
+                MenuFrame(g,card,classes);
                 panel=g.Save();g.SetClip(new RectangleF(X0,clipTop,card.Width,card.Bottom-clipTop));
+                int integral=Array.FindIndex(ops,v=>v[0]=="integralPreview");
+                if(integral>=0)DrawFormula(g,ops,integral,new RectangleF(X0+18,Y0+4,340,58),Lilac,17,false);
                 break;
             }
-            case "endpanel":g.Restore(panel);clipTop=0;clipBottom=776;break;
+            case "endpanel":
+                g.Restore(panel);clipTop=0;clipBottom=776;break;
             case "pane":Fill(g,new RectangleF(5,Y0-5,390,718-Y0),C("#272c37"),11);break;
             case "chart":Fill(g,new RectangleF(0,0,400,56),C("#21262b"));
                 Fill(g,new RectangleF(0,721,400,55),C("#21262b"));
@@ -148,15 +163,18 @@ internal sealed partial class NativePad {
             case "endstrip":X0+=slide;g.Restore(stripState);break;
             case "heading":{
                 var h=new RectangleF(N(a[1])+(a[6]=="1"?52:14),N(a[2]),N(a[3])-103,N(a[4]));
-                TextAt(g,a[5],h,19,C("#e5e1e9"));break;
+                TextAt(g,a[5],h,19,PanelInk,false,Strong);break;
             }
             case "feed":if(live!=null)g.DrawImage(live,BoundsOf(a));break;
-            case "cv":Fill(g,BoundsOf(a),C("#d4e4e3"),6);break;
+            case "cv":Fill(g,BoundsOf(a),Finish.Lcd,6);break;
             case "graphrow":var row=BoundsOf(a);Fill(g,row,Color.FromArgb(224,C("#21262b")));Fill(g,new RectangleF(row.Left+39,row.Top+10,17,19),C(a[6]),3);break;
             case "header":case "group":case "button":case "text":case "tab":case "sample":case "tile":case "ink":case "input":case "textarea":case "select":{
                 int k=int.Parse(a[1]);var r=BoundsOf(a);string type=a[0];
                 if(r.Bottom<clipTop||r.Y>=clipBottom)break;
-                if(type=="group"){Fill(g,r,C("#21262b"),13);break;}
+                if(type=="group"){
+                    Finish.Fade(g,r,14,C("#2b2e38"),C("#252831"));Finish.Edge(g,r,14,.8f,PanelEdge);
+                    break;
+                }
                 if(type=="sample"){Sample(g,r,a);Mark(r,k,"sample");break;}
                 if(type=="ink"){
                     Fill(g,r,Color.WhiteSmoke,7);Mark(r,k,"ink");
@@ -164,46 +182,43 @@ internal sealed partial class NativePad {
                         foreach(var path in ink)if(path.Count>1)g.DrawLines(pen,path.Select(p=>new PointF(p.X+r.X,p.Y+r.Y)).ToArray());
                     }break;
                 }
-                if(type=="select"||type=="input"||type=="textarea"){if(a[12]!="cv")Fill(g,r,C(a[13]=="grow"?"#21262b":"#23252b"),6);break;}
-                if(type=="text"){TextAt(g,a[6],r,N(a[9]),C(a[10]),false,"Segoe UI",true);break;}
+                if(type=="select"||type=="input"||type=="textarea"){if(a[12]!="cv"){
+                        Fill(g,r,C(a[13]=="grow"?"#21262b":"#191c24"),8);
+                        Control ctl;bool focused=editors.TryGetValue(k,out ctl)&&ctl.Focused;
+                        Finish.Edge(g,r,8,focused?1.3f:.85f,focused?Lilac:C("#424652"));
+                    }break;}
+                if(type=="text"){
+                    bool label=a.Length>11&&a[11].Contains("sectionLabel");
+                    bool section=a[10]=="#b589ff";
+                    TextAt(g,a[6],r,section?13:N(a[9]),section?Lilac:label?PanelInk:a[10]==""?C("#dce0eb"):C(a[10]),false,label||section?Strong:"Segoe UI",true);break;
+                }
                 var hit=r;hit.Intersect(new RectangleF(0,clipTop,400,clipBottom-clipTop));
                 Mark(hit,k,"button");
-                if(type=="tile"){using(var tile=Decode(I(a[6])))g.DrawImage(tile,r);break;}
+                if(type=="tile"){Finish.ConverterKey(g,r,I(a[6])-178,k==hover||k==pressed,k==pressed);break;}
                 bool over=k==hover||k==pressed;
                 if(type=="header"){
                     if(over)Fill(g,r,Color.FromArgb(28,Color.White),20);
-                    TextAt(g,a[6],r,26,Color.White,true);break;
+                    int ico=a[6]=="‹"?9:a[6]=="×"?8:a[6]=="⌕"?7:a[6]=="✎"?16:a[6]=="▤"?17:-1;
+                    if(ico<0)TextAt(g,a[6],r,22,Lilac,true);
+                    else Finish.Icon(g,ico,r.X+r.Width/2,r.Y+r.Height/2,ico>=16?17:22,PanelInk);
+                    break;
                 }
-                string cls=a.Length>11?a[11]:"";
-                bool tab=type=="tab",selected=a[10]!="",plain=classes.Contains("drawer")||classes.Contains("modes")||chart&&r.Height<=41||cls.Contains("item")||cls.Contains("matrixLine");
-                var fg=C(a[10]=="#22272e"?"#e5e1e9":tab&&selected?"#b88dfd":selected&&a[10]!="#102b47"&&a[10]!="#407ce1"&&a[10]!="#7a4fc7"?"#18151f":"#e5e1e9");
-                if(tab){if(selected)Fill(g,new RectangleF(r.Left,r.Bottom-2,r.Width,2),fg);}
-                else if(!plain||selected||cls.Contains("round"))Fill(g,r,C(selected?a[10]:"#42464f"),cls.Contains("round")?18:7);
-                if(over)Fill(g,r,Color.FromArgb(k==pressed?53:20,Color.White),7);
-                if(a[8]!=""){
-                    int image=I(a[8]);float width=cls.Contains("category")?49:Math.Min(31,r.Height*.67f);
-                    if(image>=106&&image<boxes.Length)using(var tile=Decode(image))g.DrawImage(tile,new RectangleF(r.X+5,r.Y+(r.Height-width)/2,width,width));
-                    r.X+=width+13;r.Width-=width+13;
-                }
-                bool centered=a[8]==""&&!cls.Contains("item")&&a[7]=="";
-                r.Inflate(-3,0);
-                if(a[7]!=""){
-                    var sub=r;sub.Y+=r.Height*.46f;sub.Height*=.54f;r.Height*=.52f;
-                    TextAt(g,a[7],sub,11,Color.Silver,false,"Segoe UI",true);
-                }
-                TextAt(g,a[6],r,N(a[9]),fg,centered,"Segoe UI",true);
+                MenuButton(g,r,a,classes,over,k==pressed);
                 break;
             }}
         }
     }
     protected override void OnPaint(PaintEventArgs e){
         if(Width<2||Height<2)return;
-        var g=e.Graphics;g.ScaleTransform(ScaleFactor,ScaleFactor);g.SmoothingMode=SmoothingMode.AntiAlias;
+        var g=e.Graphics;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;g.ScaleTransform(ScaleFactor,ScaleFactor);g.SmoothingMode=SmoothingMode.AntiAlias;
         targets.Clear();
         try{
             if(state!=null){
                 if(page<0||!ops.Any(a=>a[0]=="panel"&&a[8].Contains("full"))){Keypad(g);Display(g);}
-                if(page>=0)Panels(g);
+                if(page>=0){
+                    Panels(g);
+                    if(motion.Veil>0)Fill(g,new RectangleF(0,0,400,776),Color.FromArgb((int)(52*motion.Veil),10,10,18));
+                }
             }
             string text=message!=""?message:ops.Where(a=>a[0]=="toast").Select(a=>a[1]).FirstOrDefault();
             if(!String.IsNullOrEmpty(text)){

@@ -57,6 +57,7 @@ function keyboard(k,shift=false){
 function cursor(n){done=false;E.setSelectionRange(n,n+(E.value[n]==='□'?1:0));renderEdit()}
 function handle(action,...args){
  let [k,t,a,b]=args,x=nodes.get(k)
+ if(action==='desktop')desktopAction(k)
  if(action==='btn')button(k)
  if(action==='key')keyboard(k,t)
  if(action==='timer'){let f=timers.get(k);timers.delete(k);f?.()}

@@ -28,9 +28,12 @@ internal sealed class Engine : IDisposable {
         using(var r=new StreamReader(file,Encoding.UTF8))return r.ReadToEnd();
     }
     public string Eval(string code,int timeout=4000) {
+        return Run(Encoding.UTF8.GetBytes(code+"\0"),timeout);
+    }
+    string Run(byte[] source,int timeout) {
         if(machine==IntPtr.Zero)throw new ObjectDisposedException("Engine");
         IntPtr p;int n;
-        int error=machine_eval(machine,Encoding.UTF8.GetBytes(code+"\0"),timeout,out p,out n);
+        int error=machine_eval(machine,source,timeout,out p,out n);
         if(p==IntPtr.Zero||n>8000000)throw new InvalidOperationException("Calculation exceeded its memory budget.");
         byte[] bytes=new byte[n];
         Marshal.Copy(p,bytes,0,n);
@@ -38,6 +41,22 @@ internal sealed class Engine : IDisposable {
         if(error!=0)throw new InvalidOperationException(result);
         return result;
     }
-    public void Load(string name){Eval(Read(name)+"\n;true",8000);}
+    // QuickJS accepts UTF-8 directly. Avoid constructing several large UTF-16
+    // strings when loading a library, particularly in a short-lived worker.
+    public void Load(string name){
+        using(var file=Assembly.GetExecutingAssembly().GetManifestResourceStream(name)){
+            byte[] suffix=Encoding.UTF8.GetBytes("\n;true\0");
+            int size=checked((int)file.Length);
+            byte[] bytes=new byte[size+suffix.Length];
+            int at=0;
+            while(at<size){
+                int count=file.Read(bytes,at,size-at);
+                if(count==0)throw new EndOfStreamException(name);
+                at+=count;
+            }
+            Buffer.BlockCopy(suffix,0,bytes,size,suffix.Length);
+            Run(bytes,8000);
+        }
+    }
     public void Dispose(){if(machine!=IntPtr.Zero){machine_free(machine);machine=IntPtr.Zero;}}
 }

@@ -7,7 +7,7 @@ function col(h,s,l){
 function rgb(s){return s.startsWith('hsl')?col(...s.match(/\d+/g).map(Number)):s}
 function theme(i){
  let t=themes[i],u=scheme(i)
- return [i,rgb(i?t[6]:'#d4e4e3'),rgb(i?t[7]:'#000000'),u?.h??0,+!!u?.pale,+!!u?.gradient,u?.L??0]
+ return [i,rgb(i?t[6]:'#d9e8e5'),rgb(i?t[7]:'#182526'),u?.h??0,+!!u?.pale,+!!u?.gradient,u?.L??0]
 }
 function mathBox(q,x,y,f,paint){
  let pos=q.dataset.pos??-1,parts=q.children.filter(k=>k.tag!=='svg'),s=q.literal||''
@@ -45,6 +45,9 @@ function panelItem(q,x,y,w){
  }
  if(tag==='button'){
   nodes.set(k,q)
+  for(const [parent,role] of [['tools','toolsChild'],['gbottom','bottomChild'],['skinActions','skinChoice'],['seg','segChild']]){
+   if(q.parent.has(parent))cls+=' '+role
+  }
   let small=q.querySelectorAll('small'),sub=small.map(plain).filter(t=>t.length>2).join('  ')
   for(let t of small)if(t.textContent.length>2)text=text.replace(t.textContent,'')
   let img=q.querySelector('img')?.a.src||''
@@ -58,7 +61,7 @@ function panelItem(q,x,y,w){
   if(stack)text=stack.children.map(plain).join(' / ')
   if(q.parent.has('gtools'))return box('button',38,text,'','',20,'#22272e')
   if(q.parent.has('gtop')&&q.tag==='button')return box('button',40,text,'','',22)
-  let h=has('round')?33:q.parent.has('modeRow')?53:has('item')?54:q.parent.has('group')?43:q.parent.has('seg')?32:q.parent.has('tools')?47:has('add')?32:40
+  let h=has('round')?34:q.parent.has('modeRow')?57:has('item')?54:q.parent.has('group')?43:q.parent.has('seg')?32:q.parent.has('tools')?52:has('add')?32:40
   return box('button',h,text,sub,img,q.parent.has('tools')?10:has('round')?14:has('item')?15:14,has('primary')||has('active')||has('selected')||has('sel')?'#ac83ef':'')
  }
  if(tag==='select'||tag==='input'||tag==='textarea'){
@@ -81,6 +84,13 @@ function panelItem(q,x,y,w){
   emit('text',k,x,y,w-100,37,plain(a[0]),'','',13,'')
   for(let j=1;j<a.length;j++){let b=a[j];nodes.set(b.key,b);emit('header',b.key,x+w-92+45*(j-1),y,41,35,j===1?'✎':'▤')}
   return 39
+ }
+ if(has('historyRow')){
+  for(let i=0;i<2;i++){
+   let b=a[i];nodes.set(b.key,b)
+   emit('button',b.key,x+(i?w-64:0),y,i?64:w-69,52,i?b.textContent:b.children[0]?.textContent||'',i?'':b.querySelector('small')?.textContent||'','',14,b.has('active')?'#ac83ef':'',b.className)
+  }
+  return 58
  }
  if(has('constRow')){panelItem(a[0],x,y,w-50);panelItem(a[1],x+w-46,y,46);return 50}
  if(id==='live')return box('feed',190)
@@ -110,7 +120,7 @@ function panelItem(q,x,y,w){
  let single=['seg','row','tools','skinActions','zoomControls','cvPair','modeRow','gtop','gbottom','grow'].some(has)
  if(single||has('grid')||id==='sizes'||id==='editCells'){
   let n=single?a.length:id==='sizes'?7:id==='editCells'?+q.a.style.match(/repeat\((\d+)/)[1]:2
-  let v=y,inc=0,u=x,gap=has('seg')?1:4
+  let v=y,inc=0,u=x,gap=has('seg')?3:4
   a.forEach((b,i)=>{
    let length=(w-(n-1)*gap)/n
    if(has('modeRow'))length=i?34:w-(n-1)*38
@@ -118,7 +128,7 @@ function panelItem(q,x,y,w){
    if(has('gtop'))length=i===1?201:43
    if(has('grow'))length=[28,19,42,204,35,34][i]
    if(has('cvPair'))length=i===1?40:(w-48)/2
-   inc=Math.max(inc,panelItem(b,u,v,length));u+=length+gap
+   inc=Math.max(inc,panelItem(b,u,has('modeRow')&&i?v+11:v,length));u+=length+gap
    if((i+1)%n===0){v+=inc;inc=0;u=x}
   })
   return v+inc-y+2
@@ -127,12 +137,13 @@ function panelItem(q,x,y,w){
   if(!text)return 0
   let fs=tag==='small'?12:tag==='h4'?16:14
   let lines=text.split('\n').reduce((r,t)=>r+Math.max(1,Math.ceil(t.length*fs*.52/w)),0)
+  if(q.parent?.has('setting')&&tag==='text'||tag==='h4')cls+=' sectionLabel'
   return box('text',Math.min(12000,lines*fs*1.5+6),text,'','',fs,tag==='small'?'#bfbcc4':tag==='h4'?'#b589ff':'')
  }
  let v=y,group=has('group')||has('setting')||has('out'),start=outbox.length
- if(group)v+=7
- for(let b of a)v+=panelItem(b,x+(group?9:0),v,w-(group?18:0))
- if(group){emit('group',k,x,y,w,v-y+3);outbox.splice(start,0,outbox.pop());v+=11}
+ if(group)v+=10
+ for(let b of a)v+=panelItem(b,x+(group?12:0),v,w-(group?24:0))
+ if(group){emit('group',k,x,y,w,v-y+6);outbox.splice(start,0,outbox.pop());v+=16}
  return v-y
 }
 function graphLayout(){
@@ -178,19 +189,22 @@ function enterTools(expression,start,end,complete,modifier,flip,historyIndex,bat
 
 function layoutWindow(){
  nodes.clear()
- let f=12.12*(cfg.size||1)
+ let f=14.63*(cfg.size||1)
  emit('state',+second,+pocket,mode==='shift'?1:mode==='alpha'?2:0,cfg.angle,cfg.format,cfg.digits,f,cfg.font,...theme(cfg.theme),E.value,done?1:0)
  if(prettyNode.has('structured'))mathBox(prettyNode,0,0,f,true)
  else emit('raw',E.value,done?-1:E.selectionStart,E.selectionEnd,f)
  let stack=R.querySelector('.stack'),d=R.querySelector('.decimal')
  emit('answer',stack?'':R.textContent,stack?.children[0]?.textContent,stack?.children[1]?.textContent,d?.textContent,f)
+ if(done&&E.value)paper(E.value,'formula')
+ if(R.textContent&&R.a['aria-label']?.startsWith('['))paper(R.a['aria-label'],'matrixResult')
+ if(screen==='Definite integral')paper(expressionSource(),'integralPreview')
  if(screen){
   let draw=V.has('drawer'),full=V.has('full'),ctx=V.has('context'),w=draw?293:V.has('matrixSize')?296:ctx?323:full?400:380
-  let x=draw?0:ctx?400-w:(400-w)/2,gap=draw?7:V.has('convert')||V.has('library')?0:11
+  let x=draw?0:ctx?400-w:(400-w)/2,gap=draw?9:V.has('convert')||V.has('library')?0:11
   let h=draw||ctx||V.has('graph')?0:56
   let title=roots.header.querySelector('span')?.textContent||'';if(V.has('skins'))title='Calculator skin    '+el('skinNum').textContent
   let start=outbox.length
-  let v=6
+  let v=screen==='Definite integral'?70:6
   if(V.has('graph')){graphLayout();v=776}
   else for(let b of S.children)v+=panelItem(b,gap,v,w-2*gap)
   let height=draw||full?776:Math.min(V.has('matrixMenu')?440:V.has('constantPanel')?650:ctx?545:710,v+h+10)

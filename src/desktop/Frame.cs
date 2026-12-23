@@ -43,7 +43,7 @@ partial class Calc {
         FormBorderStyle=FormBorderStyle.None;
         SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.UserPaint,true);
         BackColor=frameColor;FrameDpi(96);LoadDesktop();
-        Disposed+=delegate{hints.Dispose();};
+        Disposed+=delegate{hints.Dispose();hoverTimer.Dispose();};
     }
     void FrameDpi(int d){
         edge=Math.Max(4,Round(4*d/96.0));bar=Round((compact?26:32)*d/96.0);
@@ -93,11 +93,14 @@ partial class Calc {
         int hit=y==1?12+x:y==2?15+x:x>0?9+x:p.Y<bar&&CaptionAt(p)<0?2:1;
         m.Result=(IntPtr)hit;return true;
     }
+    int hotTarget=-1;
+    readonly Timer hoverTimer=new Timer{Interval=55};
+    void SetupHoverTimer(){hoverTimer.Tick+=delegate{hoverTimer.Stop();hot=hotTarget;hotTarget=-1;hints.SetToolTip(this,hot<0?"":titles[hot]);Invalidate();};}
+    void RequestHot(int n){if(n!=hot){hotTarget=n;hoverTimer.Start();}}
     protected override void OnMouseMove(MouseEventArgs e){
-        base.OnMouseMove(e);int n=CaptionAt(e.Location);if(n==hot)return;
-        hot=n;hints.SetToolTip(this,n<0?"":titles[n]);Invalidate();
+        base.OnMouseMove(e);RequestHot(CaptionAt(e.Location));
     }
-    protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hot=-1;Invalidate();}
+    protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);RequestHot(-1);}
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);if(e.Button==MouseButtons.Left)heldButton=CaptionAt(e.Location);Invalidate();
     }

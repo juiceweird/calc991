@@ -66,7 +66,7 @@ internal sealed partial class NativePad {
                     }
                 }
             }else if(a[0]=="paren"){
-                float x=origin+N(a[1]),y=top+N(a[2]),w=N(a[3]),h=N(a[4]);
+                float x=origin+N(a[1]),y=top+N(a[2]),w=N(a[3]),h=Math.Min(N(a[4]),30);
                 height=Math.Max(height,y+h-top);
                 Parenthesis(g,x,y,w,h,a[5]=="(",a[7]=="match"?C("#8051ff"):color);
                 if(page<0&&I(a[6])>=0)Mark(new RectangleF(x,y,w,h),I(a[6]),"glyph");

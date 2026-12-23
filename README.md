@@ -124,9 +124,25 @@ wix extension add -g WixToolset.Bal.wixext/4.0.6
 
 Publish only the setup EXE in `dist/installer`. The internal package under `intermediate` is embedded in the EXE. Use `-TestPackage` for an isolated installation with a separate identity and Start menu entry.
 
+### Windows publisher verification
+
+Windows displays the identity on a trusted Authenticode certificate. Confirm the exact publisher name with the provider before ordering. [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) supports public identity validation for eligible developers and organizations. Use a **Public Trust** profile for public downloads.
+
+To create a signed installer, start with a fresh build and the Windows SDK [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) on your path. Set `$publisher` to the exact verified name. Choose one of these commands.
+
+```powershell
+# Certificate in the current user's Windows certificate store
+.\scripts\package-windows.ps1 -Publisher $publisher -CertificateThumbprint $thumbprint
+
+# Azure Artifact Signing with the x64 client library and profile metadata
+.\scripts\package-windows.ps1 -Publisher $publisher -AzureDlib $dlibPath -AzureMetadata $metadataPath
+```
+
+Follow the [Azure signing setup](https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-signing-integrations) for the client and metadata file. Keep credentials outside the repository. The build signs and timestamps the calculator, engine DLL, MSI, setup engine and final bundle. It checks the publisher and signature on each file. The resulting setup EXE goes to `dist/installer-signed`. Builds without signing options still use `dist/installer`.
+
 ### Signing updates
 
-On the Windows account that owns the release key, sign the **final** setup file. For example, run this command for v2.3.0.
+On the Windows account that owns the release key, sign the **final** setup file. For a publisher-signed release, use the file from `dist/installer-signed` in the command below after all Windows signing steps finish. For example, run this command for v2.3.0.
 
 ```powershell
 .\scripts\sign-release.ps1 -Installer .\dist\installer\Calc991-v2.3.0-Setup-x64.exe

@@ -9,10 +9,10 @@ internal sealed partial class NativePad {
     void MenuFrame(Graphics g,RectangleF card,string classes){
         bool full=classes.Contains("full"),drawer=classes.Contains("drawer");
         bool modal=!full&&!drawer;
-        float rad=modal?16:0;
+        float rad=classes.Contains("expressionMenu")?10:modal?16:0;
         if(modal){
             RectangleF shadow=card;shadow.Offset(0,4);shadow.Inflate(2,2);
-            Fill(g,shadow,Color.FromArgb(66,0,0,0),18);
+            Fill(g,shadow,Color.FromArgb(66,0,0,0),rad+2);
         }
         Finish.Fade(g,card,rad,chart?C("#0f182a"):C("#20222b"),chart?C("#0f182a"):C("#15171e"));
         if(modal)Finish.Edge(g,card,rad,.9f,C("#484956"));
@@ -59,8 +59,36 @@ internal sealed partial class NativePad {
         TextAt(g,text,title,14,PanelInk,false,"Segoe UI");
         Finish.Icon(g,10,r.Right-8,y,13,C("#898e9f"));
     }
+    void ExpressionAction(Graphics g,RectangleF row,string title,string action,float size,bool over,bool down){
+        float x=row.Left+15,y=row.Top+row.Height/2;
+        if(over)Fill(g,row,Color.FromArgb(down?54:29,Lilac),6);
+        // At compact window widths, trade redundant words for legible labels.
+        float font=Math.Min(17f,Math.Max(size,11.5f/ScaleFactor));
+        bool small=font>13;
+        int icon;
+        switch(action){
+            case "expr-details":icon=3;if(small)title="Expression details";break;
+            case "expr-paste":icon=44;break;
+            case "expr-image":icon=6;break;
+            case "expr-copy":icon=17;break;
+            case "expr-latex":icon=45;break;
+            case "expr-share":icon=13;break;
+            case "expr-function":icon=16;if(small)title="Create function";break;
+            case "expr-currency":icon=38;if(small)title="Currency converter";break;
+            case "expr-units":icon=37;if(small)title="Unit converter";break;
+            default:icon=-1;break;
+        }
+        if(icon>=0)Finish.Icon(g,icon,x,y,font+2.5f,Lilac);
+        bool opens=action=="expr-details"||action=="expr-function"||action=="expr-currency"||action=="expr-units";
+        if(opens)Finish.Icon(g,10,row.Right-10,y,12,Muted);
+        TextAt(g,title,new RectangleF(row.Left+30,row.Top,row.Width-(opens?49:38),row.Height),font,PanelInk,false,"Segoe UI");
+    }
     void MenuButton(Graphics g,RectangleF r,string[] a,string classes,bool over,bool down){
         string title=a[6],sub=a[7],cls=a.Length>11?a[11]:"",bg=a[10];
+        if(classes.Contains("expressionMenu")){
+            ExpressionAction(g,r,title,cls,N(a[9]),over,down);
+            return;
+        }
         int image=I(a[8]);
         bool tab=a[0]=="tab",chosen=bg=="#ac83ef"||tab&&bg!="",seg=cls.Contains("segChild");
         bool drawer=classes.Contains("drawer"),category=cls.Contains("category");

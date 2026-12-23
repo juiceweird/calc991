@@ -61,6 +61,12 @@ function panelItem(q,x,y,w){
   let small=q.querySelectorAll('small'),sub=small.map(plain).filter(t=>t.length>2).join('  ')
   for(let t of small)if(t.textContent.length>2)text=text.replace(t.textContent,'')
   let img=q.querySelector('img')?.a.src||''
+  if(V.has('expressionMenu')&&has('item')){
+   // Each compact row is also its full click target, with no dead space between rows.
+   const row=31
+   emit('button',k,x,y,w,row,text,'','',12.5,'',cls.split(' ').find(c=>c.startsWith('expr-')))
+   return row
+  }
   if(has('category')){x+=14;w-=28;y+=10;return 23+box('button',71,text,'',img,20,q.style.background)}
   if(has('matrixLine'))return box('button',65,text,sub,img)
   text=text.replace('skinNEW','skin   NEW');if(has('dot'))text=has('chosen')?'◉':'○'
@@ -226,15 +232,16 @@ function layoutWindow(){
  if(R.textContent&&R.a['aria-label']?.startsWith('['))paper(R.a['aria-label'],'matrixResult')
  if(screen==='Definite integral')paper(expressionSource(),'integralPreview')
  if(screen){
-  let draw=V.has('drawer'),full=V.has('full'),ctx=V.has('context'),w=draw?293:V.has('matrixSize')?296:ctx?323:full?400:380
-  let x=draw?0:ctx?400-w:(400-w)/2,gap=draw?9:V.has('convert')||V.has('library')?0:11
+  let draw=V.has('drawer'),full=V.has('full'),ctx=V.has('context'),expression=V.has('expressionMenu')
+  let w=expression?232:draw?293:V.has('matrixSize')?296:ctx?323:full?400:380
+  let x=expression?400-w-6:draw?0:ctx?400-w:(400-w)/2,gap=expression?5:draw?9:V.has('convert')||V.has('library')?0:11
   let h=draw||ctx||V.has('graph')?0:56
   let title=roots.header.querySelector('span')?.textContent||'';if(V.has('skins'))title='Calculator skin    '+el('skinNum').textContent
   let start=outbox.length
   let v=screen==='Definite integral'?70:6
   if(V.has('graph')){graphLayout();v=776}
   else for(let b of S.children)v+=panelItem(b,gap,v,w-2*gap)
-  let height=draw||full?776:Math.min(V.has('matrixMenu')?440:V.has('constantPanel')?650:ctx?545:710,v+h+10)
+  let height=expression?v+6:draw||full?776:Math.min(V.has('matrixMenu')?440:V.has('constantPanel')?650:ctx?545:710,v+h+10)
   let top=draw||full?0:ctx?V.has('zoom')?226:40:(776-height)/2
   emit('panel',reload,x,top,w,height,h,v+6,V.className)
   outbox.splice(start,0,outbox.pop())

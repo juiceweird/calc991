@@ -300,6 +300,12 @@ internal static class Finish {
         case 18:Line(g,c,2.2f,4,12,10,18,20,6);break;
         case 19:for(int j=5;j<=19;j+=7)Dot(g,c,12,j,1.6f);break;
         case 20:Line(g,c,p,3,10,7,10,7,20,17,20,17,10,21,10);Line(g,c,p,12,15,12,3);Line(g,c,p,8,7,12,3,16,7);break;
+        case 44: // Clipboard
+            Line(g,c,p,8,5,4,5,4,22,20,22,20,5,16,5);
+            Edge(g,new RectangleF(8,2,8,5),1.5f,p,c);
+            Line(g,c,p,8,12,16,12);Line(g,c,p,8,16,13,16);break;
+        case 45: // Source text
+            Line(g,c,p,7,7,2,12,7,17);Line(g,c,p,17,7,22,12,17,17);Line(g,c,p,14,4,10,20);break;
         case 30:Icon(g,11,12,12,24,c);break;
         case 31:Label(g,"x",9,13,23,14,c,"Cambria",FontStyle.Italic);Label(g,"y",18,8,13,8,c,"Cambria",FontStyle.Italic);break;
         case 32:Icon(g,2,12,12,24,c);break;

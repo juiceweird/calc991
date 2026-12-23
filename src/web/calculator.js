@@ -160,8 +160,21 @@ function features(){page('Desktop features',grid([['Calculator skins',palette],[
 function zoomMenu(){let size=n=>{cfg.size=n?Math.max(.7,Math.min(2.2,(cfg.size||1)+n)):1;style();closePage()}
  openPanel('context zoom','Display',(globalThis.nativeWindowSize?'<h4>Window size</h4><div class="zoomControls">'+[['−','smaller'],['Reset','reset'],['+','larger'],['Fit','fit']].map(([label,cmd])=>btn(label,()=>globalThis.nativeWindowSize(cmd))).join('')+'</div>':'')+'<h4>Display font size</h4>'+[['⊖　Decrease',()=>size(-.15)],['⊕　Increase',()=>size(.15)],['↶　Reset',()=>size(0)]].map(a=>btn(...a,'item')).join('')+'<small>Want more customization?</small>'+btn('Ｔ　Font',()=>settings(2),'item')+btn('◉　Calculator skin',palette,'item')+btn('♫　Key sound',sound,'item'))
 }
-function dots(){openPanel('context','Expression',[
- ['sigma','Calculate expression details',more],['calc','Paste',()=>{closePage();command('paste')}],['camera','Paste image',scan],['history','Copy',()=>copy(E.value)],['calc','Copy LaTeX',()=>copy(parse(norm(E.value)).toTex())],['right','Share calculation',shareResult],['sigma','Create your math function',customFns],['history','Open in Currency Converter',currency],['right','Open in Unit Converter',units]].map(([icon,label,f])=>btn(icons(icon)+label,f,'item')).join(''))}
+function dots(){
+ const actions=[
+  ['details','sigma','Calculate expression details',more],
+  ['paste','calc','Paste',()=>{closePage();command('paste')}],
+  ['image','camera','Paste image',scan],
+  ['copy','history','Copy',()=>copy(E.value)],
+  ['latex','calc','Copy LaTeX',()=>copy(parse(norm(E.value)).toTex())],
+  ['share','right','Share calculation',shareResult],
+  ['function','sigma','Create your math function',customFns],
+  ['currency','history','Open in Currency Converter',currency],
+  ['units','right','Open in Unit Converter',units]
+ ]
+ openPanel('context expressionMenu','Expression',actions.map(([action,icon,label,f])=>
+  btn((globalThis.nativeWindowSize?'':icons(icon))+label,f,'item expr-'+action)).join(''))
+}
 
 const miniSup=['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹']
 function modes(){

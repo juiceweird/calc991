@@ -256,7 +256,9 @@ partial class Calc : Form {
  }
 
  Calc(){
- Text="Calc 991 · Desktop";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ Text="Calc 991 · Desktop";
+ using(var icoStream=Assembly.GetExecutingAssembly().GetManifestResourceStream("calc.ico"))
+     if(icoStream!=null)Icon=new Icon(icoStream);else Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  AutoScaleMode=AutoScaleMode.None;
  StartPosition=FormStartPosition.Manual;
  var home=Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -264,6 +266,9 @@ partial class Calc : Form {
  Location=new Point(home.Left+(home.Width-Width)/2,home.Top+(home.Height-Height)/2);
  Load+=delegate{LoadPlacement();};
  SetupFrame();
+ SetupHoverTimer();
+ Activated += (s, e) => { hot = -1; Invalidate(); };
+ Deactivate += (s, e) => { hot = -1; Invalidate(); };
  StartPad();
  Shown+=delegate{InitializeIntegration();};
  }

@@ -22,7 +22,7 @@ try {
     & $compiler /nologo /optimize+ /target:winexe /platform:x64 /define:UPDATE_AGENT /codepage:65001 $pin /out:dist\UpdateAgent.exe src\desktop\Updates.cs
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the update helper.' }
     $options = @(
-        $pin, '/resource:dist\UpdateAgent.exe,UpdateAgent.exe',
+        $pin, '/resource:dist\UpdateAgent.exe,UpdateAgent.exe', '/resource:assets\calc.ico,calc.ico',
         '/nologo', '/reference:System.IO.Compression.dll', '/codepage:65001', '/optimize+', '/resource:dist\keypad.bin,keypad.bin', '/target:winexe', '/platform:x64',
         '/win32icon:assets\calc.ico', "/out:$output\Calc991.exe",
         '/resource:dist\program.js,program.js', '/resource:vendor\js\math.js,math.js',
